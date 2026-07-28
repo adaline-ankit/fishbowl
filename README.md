@@ -48,6 +48,12 @@ npm run dev
 Open **http://localhost:5173**. A built-in **simulator** starts immediately, so it's alive with
 zero setup — no hooks, no config. (That's also how you decide in 10 seconds whether it's fun. It is.)
 
+Prefer a single self-contained process (no Vite, built UI served straight from the server)?
+
+```bash
+npm start        # builds the UI, then serves everything at http://localhost:5757
+```
+
 ## Watch your real Claude Code sessions
 
 ```bash
@@ -61,10 +67,9 @@ swarm). To undo, restore the printed `.bak`, or merge `hooks/settings.snippet.js
 
 > Codex is supported via its rollout-JSONL / OTLP stream (flat, no subagent tree — documented limit).
 
-## Or install it as a Claude Code plugin (one command)
+## Or install it as a Claude Code plugin (deep integration)
 
-No manual hook editing — the plugin auto-wires the observer hooks and adds a `/fishbowl` command
-that launches the viewer:
+The plugin wires everything so you never touch config:
 
 ```
 /plugin marketplace add adaline-ankit/fishbowl
@@ -72,9 +77,13 @@ that launches the viewer:
 /fishbowl
 ```
 
-`/fishbowl` starts the local server + UI and opens on port 5173; every session then streams in.
-(It still runs locally — Fishbowl reads your local session data and, for privacy, never sends it
-off your machine. The plugin just removes all the setup.)
+- **Hooks auto-wired** — observer hooks stream every session in (no editing `settings.json`).
+- **Server auto-starts** — a bundled MCP server boots the Fishbowl server when the plugin loads.
+- **`/fishbowl` opens it for you** — builds the UI on first run and opens the living graph right in
+  your Claude Code browser pane. Nothing to start by hand.
+
+It still runs **locally** — Fishbowl reads your local session data and, for privacy, never sends it
+off your machine. The plugin just removes all the setup so it feels built-in.
 
 ## What you can see
 

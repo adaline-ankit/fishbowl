@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "fishbowl": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/mcp.mjs"],
+      "env": { "FISHBOWL_PORT": "5757" }
+    }
+  }
+}
