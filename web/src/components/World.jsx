@@ -24,7 +24,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, onColl
   const floats = useRef([]);
   const shake = useRef({ amp: 0 });
   const fit = useRef({ count: -1, at: 0 });
-  const clickRef = useRef({ id: null, t: 0 });
+  const clickRef = useRef({ id: null, t: 0, timer: null });
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   // read via refs so the cached onRenderFramePost/nodeCanvasObject closures never go stale
@@ -289,12 +289,19 @@ export default function World({ graphData, effectsRef, onHover, onSelect, onColl
           lastInteract.current = performance.now();
           const now = performance.now();
           const c = clickRef.current;
-          if (c.id === node.id && now - c.t < 320) { // double-click → collapse/expand this cluster
-            clickRef.current = { id: null, t: 0 };
+          if (c.id === node.id && now - c.t < 300) {
+            // second click → collapse/expand this cluster; cancel the pending inspect
+            if (c.timer) clearTimeout(c.timer);
+            clickRef.current = { id: null, t: 0, timer: null };
             onCollapse && onCollapse(node);
           } else {
-            clickRef.current = { id: node.id, t: now };
-            onSelect && onSelect(node);
+            // first click → inspect, but wait briefly in case a double-click follows
+            if (c.timer) clearTimeout(c.timer);
+            const timer = setTimeout(() => {
+              clickRef.current = { id: null, t: 0, timer: null };
+              onSelect && onSelect(node);
+            }, 230);
+            clickRef.current = { id: node.id, t: now, timer };
           }
         }}
         linkCurvature={0.12}

@@ -120,11 +120,14 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  // cinematic mode (F) — fade chrome and just watch
+  // keyboard: Esc closes the inspector / exits replay & cinematic; F toggles cinematic.
+  // Ignore shortcuts while typing in a field (e.g. the Giphy search box).
   useEffect(() => {
     const onKey = (e) => {
+      const tag = (e.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || e.target?.isContentEditable) return;
+      if (e.key === 'Escape') { setSelectedId(null); setCinematic(false); backToLive(); return; }
       if (e.key === 'f' || e.key === 'F') setCinematic((c) => !c);
-      if (e.key === 'Escape') { setCinematic(false); backToLive(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

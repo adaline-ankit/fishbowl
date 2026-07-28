@@ -37,17 +37,19 @@ export default function NodeDetail({ node, onClose, onPick, collapsed = false, o
     <AnimatePresence onExitComplete={() => { setOpenRow(-1); setFilter(null); }}>
       {node && (
         <motion.div
-          className="detail glass"
-          initial={{ x: 340, opacity: 0 }}
+          className="detail"
+          role="complementary"
+          aria-label={`${node.kind} details: ${node.label || node.path || node.id}`}
+          initial={{ x: 360, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: 340, opacity: 0 }}
+          exit={{ x: 360, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 320, damping: 32 }}
         >
           <div className="detail-head">
             <span className="detail-dot" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />
             <span className="detail-kind">{node.kind}</span>
             {isAgent && status && <span className={`detail-badge st-${status.split(' ')[0]}`}>{status}</span>}
-            <button className="detail-close" onClick={onClose}>×</button>
+            <button className="detail-close" onClick={onClose} aria-label="Close inspector">×</button>
           </div>
           <div className="detail-title" title={node.path || node.label || node.id}>{node.path || node.label || node.id}</div>
 
@@ -63,14 +65,8 @@ export default function NodeDetail({ node, onClose, onPick, collapsed = false, o
             {isFile && <Row k="language" v={(node.path || '').split('.').pop()} />}
             {isFile && <Row k="touches" v={String((node.recent || []).length)} />}
             {isDir && node.path && <Row k="path" v={node.path} />}
-            {(canCollapse && (node.hiddenCount > 0)) && <Row k="hidden" v={`${node.hiddenCount} node${node.hiddenCount === 1 ? '' : 's'}`} />}
+            {(canCollapse && (node.hiddenCount > 0)) && <Row k="hidden" v={`${node.hiddenCount} node${node.hiddenCount === 1 ? '' : 's'} — dbl-click to expand`} />}
           </div>
-
-          {canCollapse && onToggleCollapse && (
-            <button className="detail-collapse-btn" onClick={onToggleCollapse}>
-              {collapsed ? `⊞  expand${node.hiddenCount ? ` (${node.hiddenCount})` : ''}` : '⊟  collapse children'}
-            </button>
-          )}
 
           {node.kind === 'prompt' && node.fullPrompt && (
             <div className="detail-prompt">{node.fullPrompt}</div>

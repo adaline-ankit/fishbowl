@@ -6,6 +6,8 @@
 // Claude Code sessions (and their subagents) each get their own session subgraph and all coexist,
 // so starting a second session — or spawning a subagent — never makes your world vanish.
 
+import { shortTool } from './palette.js';
+
 export class GraphModel {
   constructor(opts = {}) {
     this.groomEnabled = opts.groom !== false; // replay models set groom:false to keep full history
@@ -217,7 +219,7 @@ export class GraphModel {
         this._touch(a, 800);
         const short = e.file ? ' ' + e.file.split('/').pop() : '';
         this._recent(a, `${e.tool_name || 'tool'}${short}${burn ? ` · ${burn} tok` : ''}`, { tool: e.tool_name, file: e.file || null });
-        if (e.tool_name) fx.push({ type: 'float', nodeId: agentKey, text: e.tool_name, color: '#8fe9ff' });
+        if (e.tool_name) fx.push({ type: 'float', nodeId: agentKey, text: shortTool(e.tool_name), color: '#8fe9ff' });
         if (e.todos) this.stats.todos = e.todos;
         touchFile(e.file, 1600, `${e.tool_name || 'touched'} · ${agentId === 'main' ? 'main' : agentId}`);
         break;

@@ -42,6 +42,16 @@ export function toolGlyph(tool) {
   return '·';
 }
 
+// Compact tool name for floating labels / tickers: mcp__Claude_Browser__computer -> "computer".
+export function shortTool(tool) {
+  if (!tool) return '';
+  if (tool.startsWith('mcp__')) {
+    const parts = tool.split('__').filter(Boolean);
+    return parts[parts.length - 1] || tool;
+  }
+  return tool;
+}
+
 export function agentColor(type) {
   return AGENT_COLORS[type] || AGENT_COLORS.subagent;
 }

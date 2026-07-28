@@ -141,7 +141,18 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .toast-dot { width: 6px; height: 6px; border-radius: 50%; background: #8fe9ff; box-shadow: 0 0 8px #8fe9ff; }
 
 /* ---------- Node detail drawer ---------- */
-.detail { position: absolute; top: 18px; right: 18px; z-index: 9; width: 320px; max-height: 82vh; overflow-y: auto; padding: 14px 16px; }
+.detail {
+  position: absolute; top: 18px; right: 18px; z-index: 12;
+  width: 336px; max-height: calc(100vh - 36px); overflow-y: auto; padding: 16px 18px;
+  /* SOLID (not glass) so nothing behind it bleeds through */
+  background: linear-gradient(180deg, #10152a 0%, #0b0f1e 100%);
+  border: 1px solid rgba(120, 150, 220, 0.22);
+  border-radius: 16px;
+  box-shadow: -14px 0 50px rgba(0, 0, 0, 0.6);
+}
+.detail::-webkit-scrollbar { width: 8px; }
+.detail::-webkit-scrollbar-thumb { background: rgba(120,150,220,0.25); border-radius: 4px; }
+.detail::-webkit-scrollbar-track { background: transparent; }
 .detail-head { display: flex; align-items: center; gap: 8px; }
 .detail-dot { width: 10px; height: 10px; border-radius: 50%; }
 .detail-kind { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
@@ -192,16 +203,11 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .op-empty { color: var(--muted); font-size: 10px; padding: 6px; cursor: default !important; }
 .op-empty:hover { background: none !important; }
 
-/* while inspecting a node, fade the live feed so the detail panel never stacks over it */
-.ticker { transition: opacity 0.2s ease, transform 0.2s ease; }
+/* while inspecting a node, clear the right rail (feed + legend) so the solid detail drawer
+   owns that space and nothing shows through or stacks behind it */
+.ticker, .legend { transition: opacity 0.18s ease, transform 0.18s ease; }
 .app.inspecting .ticker { opacity: 0; transform: translateX(14px); pointer-events: none; }
-
-.detail-collapse-btn {
-  margin-top: 12px; width: 100%; font-size: 10px; letter-spacing: 0.5px; color: #cdd8f5;
-  background: rgba(143,233,255,0.08); border: 1px solid var(--border); border-radius: 8px;
-  padding: 7px 10px; cursor: pointer; display: flex; align-items: center; gap: 7px; justify-content: center;
-}
-.detail-collapse-btn:hover { background: rgba(143,233,255,0.16); border-color: rgba(143,233,255,0.5); }
+.app.inspecting .legend { opacity: 0; pointer-events: none; }
 
 .heat-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .heat-bar { display: inline-block; width: 54px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
