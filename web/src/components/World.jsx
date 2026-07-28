@@ -16,8 +16,11 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
   const fit = useRef({ count: -1, at: 0 });
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
 
+  // read via refs so the cached onRenderFramePost/nodeCanvasObject closures never go stale
+  const skinRef = useRef(skin); skinRef.current = skin;
+  const memeUrlsRef = useRef(memeUrls); memeUrlsRef.current = memeUrls;
   const memeKey = (n) => (n.kind === 'session' ? 'session' : n.kind === 'file' ? 'file' : n.agentType);
-  const memeUrlFor = (n) => memeUrls[memeKey(n)] || null;
+  const memeUrlFor = (n) => memeUrlsRef.current[memeKey(n)] || null;
 
   useEffect(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -96,13 +99,20 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     }
 
     // node body by skin
-    const hasMeme = skin === 'meme' && memeUrlFor(node);
-    if (skin === 'emoji') {
-      ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = color; ctx.shadowBlur = active ? 16 : 6;
-      const fs = Math.max(9, r * 2.6);
-      ctx.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",serif`;
+    const hasMeme = skinRef.current === 'meme' && memeUrlFor(node);
+    if (skinRef.current === 'emoji') {
+      // glowing backing disc so the node is always visible even if the emoji glyph fails
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9; ctx.shadowColor = color; ctx.shadowBlur = active ? 20 : 9;
+      ctx.fillStyle = color + '2e';
+      ctx.beginPath(); ctx.arc(node.x, node.y, r * 1.35, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = alpha; ctx.shadowBlur = 0;
+      const fs = Math.max(11, r * 2.8);
+      ctx.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif`;
+      ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(emojiFor(node), node.x, node.y); ctx.restore();
+      ctx.fillText(emojiFor(node), node.x, node.y);
+      ctx.restore();
     } else if (hasMeme) {
       // ring only; the DOM overlay draws the GIF
       ctx.save(); ctx.globalAlpha = alpha * 0.9; ctx.strokeStyle = color; ctx.lineWidth = 1.4;
@@ -134,7 +144,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     const fg = fgRef.current, ov = overlayRef.current;
     if (!fg || !ov) return;
     const seen = new Set();
-    if (skin === 'meme') {
+    if (skinRef.current === 'meme') {
       for (const node of graphData.nodes) {
         const url = memeUrlFor(node);
         if (!url || !Number.isFinite(node.x)) continue;

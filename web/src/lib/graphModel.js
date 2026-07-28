@@ -236,6 +236,12 @@ export class GraphModel {
         break;
     }
 
+    // name the session node after the repo/dir (from cwd) so real sessions are identifiable
+    if (e.cwd) {
+      const s = this.nodesById.get(sessionNodeId);
+      if (s) { const name = e.cwd.split('/').filter(Boolean).pop(); s.label = name || 'session'; s.repo = name; s.sessionId = this.session_id; s.cwd = e.cwd; }
+    }
+
     // keep the graph bounded & legible for infinite sessions; compaction inhales.
     // (disabled for replay models, which want the full history of a chapter.)
     if (this.groomEnabled) this.groom(performance.now(), e.kind === 'compact' || e.kind === 'compact.done');

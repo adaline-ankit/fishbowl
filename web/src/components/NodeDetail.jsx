@@ -31,6 +31,8 @@ export default function NodeDetail({ node, onClose }) {
           <div className="detail-title">{node.path || node.label || node.id}</div>
 
           <div className="detail-rows">
+            {node.kind === 'session' && node.repo && <Row k="repo" v={node.repo} />}
+            {node.kind === 'session' && node.sessionId && <Row k="id" v={String(node.sessionId).slice(0, 12)} />}
             {isAgent && <Row k="status" v={status} />}
             {isAgent && node.agentType && <Row k="type" v={node.agentType} />}
             {isAgent && node.effort && <Row k="thinking" v={node.effort} />}
