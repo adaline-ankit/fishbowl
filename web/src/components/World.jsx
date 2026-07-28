@@ -52,7 +52,11 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
       const now = performance.now();
       const grew = fit.current.count < 0 || Math.abs(n - fit.current.count) >= 3;
       if (n > 0 && grew && now - fit.current.at > 2200) {
-        try { fg.zoomToFit(900, 100); } catch {}
+        try {
+          fg.zoomToFit(900, 150);
+          // clamp: never zoom in so far that a few big nodes crop the frame
+          setTimeout(() => { try { if (fg.zoom() > 2.6) fg.zoom(2.6, 500); } catch {} }, 960);
+        } catch {}
         fit.current = { count: n, at: now };
       }
     }, 800);
