@@ -5,6 +5,15 @@
   "type": "module",
   "description": "Watch your Claude Code / Codex agents live — a fun real-time god-view of agent sessions.",
   "license": "MIT",
+  "author": "Ankit Prasad",
+  "homepage": "https://github.com/adaline-ankit/fishbowl#readme",
+  "repository": { "type": "git", "url": "https://github.com/adaline-ankit/fishbowl.git" },
+  "bugs": { "url": "https://github.com/adaline-ankit/fishbowl/issues" },
+  "keywords": [
+    "claude-code", "codex", "agents", "observability", "visualization",
+    "multi-agent", "hooks", "graph", "real-time", "developer-tools"
+  ],
+  "engines": { "node": ">=18" },
   "scripts": {
     "dev": "concurrently -n server,web -c cyan,magenta \"npm run server\" \"npm run web\"",
     "server": "node server/server.mjs",

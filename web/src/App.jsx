@@ -5,6 +5,7 @@ import HUD from './components/HUD.jsx';
 import Legend from './components/Legend.jsx';
 import Tooltip from './components/Tooltip.jsx';
 import Starfield from './components/Starfield.jsx';
+import AgentsPanel from './components/AgentsPanel.jsx';
 import { GraphModel } from './lib/graphModel.js';
 import { useEventStream } from './lib/useEventStream.js';
 
@@ -38,8 +39,16 @@ export default function App() {
       <World graphData={graph} effectsRef={effectsRef} onHover={setHover} />
       <div className="vignette" />
 
+      {stats.prompt && (
+        <div className="promptbar glass">
+          <span className="pb-tag">task</span>
+          <span className="pb-text">{stats.prompt.length > 120 ? stats.prompt.slice(0, 119) + '…' : stats.prompt}</span>
+        </div>
+      )}
+
       <HUD status={status} stats={stats} />
       <Ticker events={ticker} />
+      <AgentsPanel nodes={graph.nodes} stats={stats} />
       <Legend />
       <Tooltip hover={hover} />
 

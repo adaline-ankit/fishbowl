@@ -10,7 +10,7 @@ const STATES = [
 ];
 
 export default function Legend() {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   return (
     <div className="legend glass">
       <button className="legend-head" onClick={() => setOpen((o) => !o)}>

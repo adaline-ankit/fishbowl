@@ -13,7 +13,7 @@ export class GraphModel {
     this.linksByKey = new Map();
     this.nodes = [];
     this.links = [];
-    this.stats = { tokens: 0, events: 0, agents: 0, files: 0, startedAt: null, session: session_id };
+    this.stats = { tokens: 0, events: 0, agents: 0, files: 0, startedAt: null, session: session_id, tools: {}, prompt: null, source: null, byType: {} };
   }
 
   _node(id, init) {
@@ -87,6 +87,7 @@ export class GraphModel {
       case 'prompt': {
         const s = this._node(sessionNodeId, { kind: 'session', label: 'session' });
         this._touch(s, 1200);
+        this.stats.prompt = e.raw?.prompt || e.raw?.user_prompt || e.raw?.message || this.stats.prompt;
         break;
       }
       case 'subagent.start': {
@@ -104,6 +105,7 @@ export class GraphModel {
         const a = ensureAgent();
         a.lastTool = e.tool_name;
         a.lastToolAt = performance.now();
+        if (e.tool_name) this.stats.tools[e.tool_name] = (this.stats.tools[e.tool_name] || 0) + 1;
         this._touch(a, 900);
         const l = this._link(e.parent_id ? `agent:${e.parent_id}` : sessionNodeId, agentKey, 'spawn');
         l.activeUntil = performance.now() + 900;
@@ -116,6 +118,7 @@ export class GraphModel {
         a.lastToolAt = performance.now();
         const burn = (e.tokens?.in || 0) + (e.tokens?.out || 0);
         a.heat = Math.min(1, a.heat + burn / 9000);
+        a.tokensTotal = (a.tokensTotal || 0) + burn;
         this.stats.tokens += burn;
         this._touch(a, 800);
         if (e.file) {

@@ -119,7 +119,7 @@ export default function World({ graphData, effectsRef, onHover }) {
       ctx.restore();
     }
 
-    // label
+    // label + token count
     const fresh = node.kind !== 'file' || t - (node.lastActive || 0) < 1500;
     if (fresh && node.label && scale > 0.5) {
       ctx.save();
@@ -128,6 +128,13 @@ export default function World({ graphData, effectsRef, onHover }) {
       ctx.fillStyle = '#dfe7ff';
       ctx.textAlign = 'center';
       ctx.fillText(node.label, node.x, node.y + r + 7);
+      if (node.kind === 'agent' && node.tokensTotal > 800 && scale > 0.9) {
+        ctx.globalAlpha = 0.6;
+        ctx.font = '4px ui-monospace, monospace';
+        ctx.fillStyle = '#FFD36E';
+        const tk = node.tokensTotal >= 1000 ? `${(node.tokensTotal / 1000).toFixed(1)}k tok` : `${node.tokensTotal} tok`;
+        ctx.fillText(tk, node.x, node.y + r + 13);
+      }
       ctx.restore();
     }
   };

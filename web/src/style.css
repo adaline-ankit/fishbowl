@@ -64,8 +64,40 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .tk-sym { width: 12px; text-align: center; text-shadow: 0 0 8px currentColor; flex: none; }
 .tk-txt { color: #c4cdec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* ---------- HUD sparkline ---------- */
+.spark-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border); }
+.spark { display: block; border-radius: 4px; }
+.spark-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+
+/* ---------- Prompt bar ---------- */
+.promptbar { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; padding: 8px 14px; max-width: 44vw; }
+.pb-tag { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: #0a0b12; background: #FFD36E; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+.pb-text { font-size: 12px; color: #dbe4ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Agents panel ---------- */
+.agents { position: absolute; bottom: 40px; left: 18px; z-index: 6; width: 300px; padding: 12px 14px; }
+.agents-head { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 9px; }
+.agents-head span { color: #7CFF9B; margin-left: 6px; }
+.agents-list { display: flex; flex-direction: column; gap: 5px; }
+.agent-row { display: grid; grid-template-columns: 10px 1fr auto auto; align-items: center; gap: 8px; font-size: 11px; position: relative; padding-bottom: 4px; }
+.agent-row.stopped { opacity: 0.42; }
+.ar-dot { width: 8px; height: 8px; border-radius: 50%; }
+.ar-name { color: #dbe4ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ar-tool { color: var(--muted); font-size: 10px; white-space: nowrap; max-width: 108px; overflow: hidden; text-overflow: ellipsis; }
+.agent-row.working .ar-tool { color: #8fe9ff; }
+.ar-tok { color: #FFD36E; font-size: 10px; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }
+.ar-heat { grid-column: 1 / -1; height: 2px; background: rgba(255,255,255,0.06); border-radius: 2px; overflow: hidden; }
+.ar-heat i { display: block; height: 100%; border-radius: 2px; transition: width 0.4s ease; }
+
+.tool-bars { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.tool-bar { display: grid; grid-template-columns: 92px 1fr 22px; align-items: center; gap: 8px; font-size: 10px; color: #c4cdec; }
+.tb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-track { height: 5px; background: rgba(255,255,255,0.05); border-radius: 3px; overflow: hidden; }
+.tb-track i { display: block; height: 100%; background: linear-gradient(90deg, #57E0FF, #8fe9ff); border-radius: 3px; }
+.tb-n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+
 /* ---------- Legend ---------- */
-.legend { position: absolute; bottom: 46px; left: 18px; z-index: 6; padding: 0; overflow: hidden; width: 200px; }
+.legend { position: absolute; bottom: 78px; right: 18px; z-index: 6; padding: 0; overflow: hidden; width: 200px; }
 .legend-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: none; color: var(--muted); font-family: inherit; font-size: 10px; text-transform: uppercase; letter-spacing: 2px; padding: 10px 12px; cursor: pointer; }
 .legend-caret { color: var(--ink); }
 .legend-body { padding: 0 12px 11px; }

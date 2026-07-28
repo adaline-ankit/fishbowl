@@ -7,6 +7,7 @@ import { startSim } from './sim.mjs';
 
 const PORT = Number(process.env.FISHBOWL_PORT || 5757);
 const SIM_ON = process.env.FISHBOWL_SIM !== '0';
+const HOOKS_ON = process.env.FISHBOWL_HOOKS !== '0'; // set 0 to ignore live hooks (clean sim recording)
 const RING_MAX = 3000;
 
 /** @type {Set<http.ServerResponse>} */
@@ -76,7 +77,9 @@ const server = http.createServer(async (req, res) => {
   // Claude Code http-hook receiver. Observer only: always allow Claude to continue.
   if (url.pathname === '/hook' && req.method === 'POST') {
     const payload = await readJson(req);
-    try { broadcast(fromClaudeHook(payload)); } catch (e) { console.error('normalize error', e); }
+    if (HOOKS_ON) {
+      try { broadcast(fromClaudeHook(payload)); } catch (e) { console.error('normalize error', e); }
+    }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ continue: true }));
   }

@@ -1,40 +1,80 @@
-# 🐠 Fishbowl — watch your agents live
+<div align="center">
 
-A real-time, genuinely **fun** window into what's happening inside your Claude Code (and
-Codex) sessions. Agents are living creatures in a glowing world — they **spawn**, **pulse**
-when working, **swim to files** they edit, **burn hot** on heavy work, **🎉 on task done**,
+# 🐠 Fishbowl
+
+### Watch your Claude Code & Codex agents work — live.
+
+A real-time, **genuinely fun**, local-first god-view of what's happening *inside* your
+agent sessions. Agents are living creatures in a glowing world: they **spawn**, **pulse**
+while working, **swim to files** they touch, **burn hot** on heavy work, **🎉 on task done**,
 and **ember-out** on failure.
 
-Every other agent-observability tool is a debugging console (waterfalls, span trees, Grafana).
-Fishbowl is the opposite: a **living god-view you enjoy watching while you wait** — and can
-still read at a glance. Fun is the product.
+Every other agent-observability tool is a debugging console — waterfalls, span trees, Grafana.
+Fishbowl is the opposite: a living world you actually enjoy watching while you wait.
 
-> Status: **MVP.** Ships with a built-in fake-session simulator, so it's alive the instant you
-> run it — before wiring a single real hook.
+[![license](https://img.shields.io/badge/license-MIT-8fe9ff)](./LICENSE)
+[![node](https://img.shields.io/badge/node-%E2%89%A518-7CFF9B)](https://nodejs.org)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-B388FF)](./CONTRIBUTING.md)
+![local-first](https://img.shields.io/badge/local--first-no%20cloud-FFD36E)
+
+![Fishbowl demo](./assets/demo.gif)
+
+*Live multi-agent session — spawns, working halos, token burn, file blooms, task-done confetti.*
+▶ **[Watch the full-quality MP4](./assets/demo.mp4)**
+
+</div>
+
+---
+
+## Why
+
+The whole agent-observability category is *serious*: LangSmith, Langfuse, AgentOps, Grafana —
+dashboards you inspect, not worlds you enjoy. The only playful signals in the market are a
+corner mascot and Anthropic's hidden `/buddy` Tamagotchi. Nobody made the delightful thing *be*
+the monitor. **Fishbowl fills that gap:** real-time, framework-agnostic, beautiful, local-first.
+
+It shines brightest on **multi-agent** runs (swarms, subagents, `Task` fan-out) where the session
+is genuinely graph-shaped — but a single agent is still a living creature swimming around your repo.
 
 ## Quickstart
 
 ```bash
-npm run install:all   # installs root + web deps
-npm run dev           # starts server (with simulator) + web UI
+git clone https://github.com/adaline-ankit/fishbowl
+cd fishbowl
+npm run install:all
+npm run dev
 ```
 
-Open **http://localhost:5173**. You'll immediately see a simulated multi-agent session:
-a swarm spawns, pulses, edits files, and celebrates. No config needed.
+Open **http://localhost:5173**. A built-in **simulator** starts immediately, so it's alive with
+zero setup — no hooks, no config. (That's also how you decide in 10 seconds whether it's fun. It is.)
 
-## Wire it to REAL Claude Code sessions
-
-The simulator proves the vibe; here's how to watch your actual sessions.
+## Watch your real Claude Code sessions
 
 ```bash
-npm run install-hooks   # merges http hooks into ~/.claude/settings.json (makes a backup)
+npm run install-hooks     # merges observer-only http hooks into ~/.claude/settings.json (backs up first)
 ```
 
-Then start Fishbowl (`npm run dev`) and run any Claude Code session in another terminal —
-events stream in live. The receiver is **observer-only**: it always returns `{continue:true}`
-and never blocks or slows Claude. To undo, restore the printed `.bak` file.
+Then start Fishbowl (`npm run dev`) and run any `claude` session in another terminal — events stream
+in live. The receiver is **observer-only**: it always returns `{continue:true}` and never blocks or
+slows Claude. Verified on real sessions incl. **parallel `Task` subagents** (they appear as a spawning
+swarm). To undo, restore the printed `.bak`, or merge `hooks/settings.snippet.json` yourself.
 
-Prefer manual? Merge `hooks/settings.snippet.json` into `~/.claude/settings.json` yourself.
+> Codex is supported via its rollout-JSONL / OTLP stream (flat, no subagent tree — documented limit).
+
+## What you can see
+
+| | |
+|---|---|
+| 🌐 **living graph** | session → agents → files, force-directed, curved thought-particle links |
+| 💫 **working halo** | rotating arc + fast pulse on any agent currently running a tool |
+| 🔧 **tool glyphs** | 📖 Read · ✎ Edit · ❯ Bash · 🔍 Grep · 🔌 MCP float above the working agent |
+| 🔥 **token heat** | node size + glow scale with tokens burned; per-node token labels |
+| 🌱 **file blooms** | files bloom when edited, tinted **by language** (`.py`/`.ts`/`.json`/`.md`…) |
+| 🎉 / 🔴 | confetti + screen-shake on task-done, ember burst on failure |
+| 📊 **agents panel** | live roster: each agent's current tool, token total, heat bar, status |
+| 📈 **HUD** | agents · files · tok/s · tokens · events · ~cost · events/s sparkline · per-type chips |
+| 📡 **live feed** | scrolling, color-coded event ticker |
+| ℹ️ **hover** | any node → type / current tool / heat / file path |
 
 ## How it works
 
@@ -48,38 +88,35 @@ Fake simulator ───────────┘        │                  
                                             + framer-motion + glow + particles
 ```
 
-- **`server/`** — zero-dep Node server: SSE bus, Claude Code `/hook` receiver, fake simulator.
-- **`web/`** — Vite + React + `react-force-graph-2d`. Custom canvas draw = glow / breathing /
-  pulse; particle bursts for confetti (success) and embers (failure).
-- Data capture reuses the proven hook→server→stream pattern from
+- **`server/`** — zero-dependency Node server: SSE bus + Claude Code `/hook` receiver + simulator.
+- **`web/`** — Vite + React + `react-force-graph-2d`; custom canvas draw (glow/pulse/halo) + particle bursts.
+- Reuses the proven hook→server→stream pattern from
   [disler/claude-code-hooks-multi-agent-observability](https://github.com/disler/claude-code-hooks-multi-agent-observability).
-
-## Color language
-
-| state | look |
-|---|---|
-| spawning | cyan bloom ring |
-| active | warm-white glow, fast pulse |
-| heavy work | bigger + hotter node |
-| file edit | green file node blooms, agent swims to it |
-| task done | 🎉 confetti burst + shake |
-| failure | red ember burst |
-| idle / stopped | dim, slow breathing |
 
 ## Config
 
 | env | default | meaning |
 |---|---|---|
 | `FISHBOWL_PORT` | `5757` | server port |
-| `FISHBOWL_SIM` | on | set `0` to disable the fake simulator |
+| `FISHBOWL_SIM` | on | `0` disables the built-in simulator |
+| `FISHBOWL_HOOKS` | on | `0` ignores live hooks (clean sim-only view / recording) |
 | `FISHBOWL_SERVER` | `http://localhost:5757` | where the web dev-proxy points |
+
+## Privacy
+
+100% local. No telemetry, nothing phones home. Session content (code, prompts) stays on your
+machine — transcript/rollout files are read locally and never transmitted.
 
 ## Roadmap
 
-See [SPEC.md](./SPEC.md) — full researched spec, competitive landscape, and the personality /
-swarm / 3D-nebula stretch goals. Highlights next up: time-scrubber replay, real-hook polish,
-creature-personality layer (the `/buddy` mechanic as the protagonist), and swarm-as-swarm boids.
+See [SPEC.md](./SPEC.md) for the full design + competitive landscape. Next up: time-scrubber replay,
+creature personalities (the `/buddy` mechanic as the protagonist), swarm-as-boids, 3D nebula view.
+
+## Contributing
+
+PRs welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md). Good first issues: new agent-type visuals,
+more tool glyphs, Codex tailer polish, sound design.
 
 ## License
 
-MIT. Local-first — session content never leaves your machine.
+[MIT](./LICENSE) · built with [Claude Code](https://claude.com/claude-code).
