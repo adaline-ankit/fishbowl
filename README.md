@@ -65,7 +65,12 @@ in live. The receiver is **observer-only**: it always returns `{continue:true}` 
 slows Claude. Verified on real sessions incl. **parallel `Task` subagents** (they appear as a spawning
 swarm). To undo, restore the printed `.bak`, or merge `hooks/settings.snippet.json` yourself.
 
-> Codex is supported via its rollout-JSONL / OTLP stream (flat, no subagent tree — documented limit).
+When the simulator is on (standalone dev), it **yields to your real session** — sim events pause the
+moment real hooks arrive, so the demo never mixes with or drowns out your actual run.
+
+> **Codex** support is in progress: a rollout-JSONL normalizer ships in `server/normalize.mjs`
+> (flat, no subagent tree — by design), but the live tailer isn't wired into the server yet.
+> **Claude Code is the fully-working path today.**
 
 ## Or install it as a Claude Code plugin (deep integration)
 
@@ -81,6 +86,8 @@ The plugin wires everything so you never touch config:
 - **Server auto-starts** — a bundled MCP server boots the Fishbowl server when the plugin loads.
 - **`/fishbowl` opens it for you** — builds the UI on first run and opens the living graph right in
   your Claude Code browser pane. Nothing to start by hand.
+- **Real-only view** — the plugin starts with the simulator **off** (`FISHBOWL_SIM=0` in `.mcp.json`),
+  so you watch just your actual session. Want the demo world? Run standalone with `npm run dev`.
 
 It still runs **locally** — Fishbowl reads your local session data and, for privacy, never sends it
 off your machine. The plugin just removes all the setup so it feels built-in.
@@ -98,19 +105,24 @@ off your machine. The plugin just removes all the setup so it feels built-in.
 | 📊 **agents panel** | live roster: each agent's current tool, token total, heat bar, status |
 | 📈 **HUD** | agents · files · tok/s · tokens · events · ~cost · events/s sparkline · per-type chips |
 | 📡 **live feed** | scrolling, color-coded event ticker |
-| ℹ️ **hover** | any node → type / current tool / heat / file path |
+| ℹ️ **hover / click** | hover → type / tool / heat; click a node → inspect drawer + open file in editor |
+| ⏱️ **timeline replay** | every prompt is a marker — click to **replay** that chapter and watch it unfold again |
+| 🎭 **skins** | render nodes as glowing **lights**, **emoji**, or **memes/GIFs** (Giphy key or paste a URL) |
+| 🎬 **cinematic mode** | press **F** — chrome fades, just watch the swarm |
 
 ## How it works
 
 ```
-Claude Code ──http hooks──┐
-Codex ──rollout JSONL tail─┤→ normalize → SSE /events → EventSource
-Fake simulator ───────────┘        │                        │
-                                (server/)          buffer in ref → flush on rAF
-                                                              │
-                                            react-force-graph-2d living world
-                                            + framer-motion + glow + particles
+Claude Code ──http hooks──────┐
+Fake simulator ───────────────┤→ normalize → SSE /events → EventSource
+Codex ··rollout JSONL (WIP)···┘        │                        │
+                                   (server/)          buffer in ref → flush on rAF
+                                                               │
+                                             react-force-graph-2d living world
+                                             + framer-motion + glow + particles
 ```
+
+*(Codex path dotted = normalizer present, live tailer not yet wired in.)*
 
 - **`server/`** — zero-dependency Node server: SSE bus + Claude Code `/hook` receiver + simulator.
 - **`web/`** — Vite + React + `react-force-graph-2d`; custom canvas draw (glow/pulse/halo) + particle bursts.
@@ -122,7 +134,7 @@ Fake simulator ───────────┘        │                  
 | env | default | meaning |
 |---|---|---|
 | `FISHBOWL_PORT` | `5757` | server port |
-| `FISHBOWL_SIM` | on | `0` disables the built-in simulator |
+| `FISHBOWL_SIM` | on (plugin: **off**) | `0` disables the built-in simulator; the Claude Code plugin sets `0` so you only see your real session |
 | `FISHBOWL_HOOKS` | on | `0` ignores live hooks (clean sim-only view / recording) |
 | `FISHBOWL_SERVER` | `http://localhost:5757` | where the web dev-proxy points |
 
@@ -133,8 +145,9 @@ machine — transcript/rollout files are read locally and never transmitted.
 
 ## Roadmap
 
-See [SPEC.md](./SPEC.md) for the full design + competitive landscape. Next up: time-scrubber replay,
-creature personalities (the `/buddy` mechanic as the protagonist), swarm-as-boids, 3D nebula view.
+See [SPEC.md](./SPEC.md) for the full design + competitive landscape. Shipped recently: timeline
+replay, emoji/meme skins, cinematic mode, infinite-session grooming. Next up: live Giphy search UI,
+sound design, creature personalities (the `/buddy` mechanic), swarm-as-boids, 3D nebula view.
 
 ## Contributing
 

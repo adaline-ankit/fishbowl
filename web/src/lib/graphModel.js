@@ -3,7 +3,8 @@
 // apply() returns visual "effects" (bursts/shake/gate/shockwave) for the renderer to play.
 
 export class GraphModel {
-  constructor() {
+  constructor(opts = {}) {
+    this.groomEnabled = opts.groom !== false; // replay models set groom:false to keep full history
     this.reset();
   }
 
@@ -164,6 +165,7 @@ export class GraphModel {
         this.stats.tokens += burn;
         this._touch(a, 800);
         this._recent(a, `${e.tool_name || 'tool'}${e.file ? ' ' + e.file.split('/').pop() : ''}${burn ? ` · ${burn} tok` : ''}`);
+        if (e.tool_name) fx.push({ type: 'float', nodeId: agentKey, text: e.tool_name, color: '#8fe9ff' });
         if (e.todos) this.stats.todos = e.todos;
         if (e.file) {
           const fid = `file:${e.file}`;
@@ -234,8 +236,9 @@ export class GraphModel {
         break;
     }
 
-    // keep the graph bounded & legible for infinite sessions; compaction inhales
-    this.groom(performance.now(), e.kind === 'compact' || e.kind === 'compact.done');
+    // keep the graph bounded & legible for infinite sessions; compaction inhales.
+    // (disabled for replay models, which want the full history of a chapter.)
+    if (this.groomEnabled) this.groom(performance.now(), e.kind === 'compact' || e.kind === 'compact.done');
 
     const liveAgents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead);
     this.stats.agents = liveAgents.length;

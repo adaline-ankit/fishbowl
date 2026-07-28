@@ -163,4 +163,49 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 
 /* ---------- Mascot + hint ---------- */
 .mascot { position: absolute; bottom: 40px; right: 22px; z-index: 6; font-size: 26px; filter: drop-shadow(0 0 10px rgba(120,200,255,0.4)); animation: bob 4s ease-in-out infinite; }
-.hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); letter-spacing: 0.4px; z-index: 6; opacity: 0.72; text-align: center; }
+.hint { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); letter-spacing: 0.4px; z-index: 6; opacity: 0.7; text-align: center; }
+.promptbar { top: 26px !important; }
+
+/* ---------- Meme/GIF overlay nodes ---------- */
+.meme-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.meme-node { position: absolute; top: 0; left: 0; border-radius: 50%; object-fit: cover; box-shadow: 0 0 12px rgba(120,200,255,0.4); will-change: transform; }
+
+/* ---------- Skin picker ---------- */
+.skinpicker { position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%); z-index: 7; padding: 8px 10px; }
+.sp-row { display: flex; align-items: center; gap: 6px; }
+.sp-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); margin-right: 2px; }
+.sp-btn { background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: #c4cdec; font-family: inherit; font-size: 11px; padding: 4px 9px; border-radius: 8px; cursor: pointer; }
+.sp-btn.on { background: rgba(90,120,220,0.28); color: #fff; border-color: #57E0FF; }
+.sp-gear { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; }
+.sp-meme { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 280px; }
+.sp-field { display: flex; gap: 6px; }
+.sp-field input { flex: 1; background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 7px; color: #dfe7ff; font-family: inherit; font-size: 11px; padding: 5px 8px; }
+.sp-go { background: #8fe9ff; color: #0a0b12; border: none; border-radius: 7px; font-weight: 600; font-size: 11px; padding: 5px 10px; cursor: pointer; }
+.sp-go:disabled { opacity: 0.5; }
+.sp-err { font-size: 10px; color: #FF9d9d; }
+.sp-note { font-size: 9px; color: var(--muted); }
+
+/* ---------- Timeline ---------- */
+.timeline { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 8px; padding: 8px 10px; max-width: 62vw; }
+.tl-rail { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.tl-rail::-webkit-scrollbar { height: 4px; }
+.tl-rail::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.tl-chapter { flex: none; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 8px; color: #c4cdec; font-family: inherit; font-size: 11px; padding: 5px 9px; cursor: pointer; white-space: nowrap; }
+.tl-chapter:hover { background: rgba(90,120,220,0.2); }
+.tl-chapter.active { background: rgba(179,136,255,0.28); border-color: #B388FF; color: #fff; }
+.tl-icon { color: #8fe9ff; }
+.tl-count { color: var(--muted); font-size: 9px; }
+.tl-live { flex: none; display: flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-family: inherit; font-size: 10px; letter-spacing: 1px; padding: 5px 10px; cursor: pointer; }
+.tl-live.on { color: #7CFF9B; border-color: #7CFF9B; }
+.tl-live-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+
+/* ---------- Replay banner ---------- */
+.replaybar .pb-tag.rp { background: #B388FF; }
+.rp-live { margin-left: 4px; background: none; border: 1px solid var(--border); color: #c4cdec; border-radius: 999px; font-size: 10px; padding: 2px 8px; cursor: pointer; }
+
+/* ---------- Cinematic mode ---------- */
+.app.cinematic .hud, .app.cinematic .ticker, .app.cinematic .agents, .app.cinematic .quests,
+.app.cinematic .legend, .app.cinematic .skinpicker, .app.cinematic .timeline, .app.cinematic .hint, .app.cinematic .promptbar {
+  opacity: 0.04; pointer-events: none; transition: opacity 0.5s ease;
+}
+.app.cinematic .vignette { background: radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.75) 100%); }

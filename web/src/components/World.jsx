@@ -1,17 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
-import { agentColor, fileColor, toolGlyph, SESSION_COLOR, SUCCESS_COLOR, FILE_COLOR, BG } from '../lib/palette.js';
+import { agentColor, fileColor, toolGlyph, emojiFor, SESSION_COLOR, SUCCESS_COLOR, BG } from '../lib/palette.js';
 
-// The living world. Custom canvas draw = glow / breathing / pulse / working-halo / tool glyph;
-// onRenderFramePost plays transient bursts (confetti/ember/bloom/ripple). Auto-frames the graph.
-export default function World({ graphData, effectsRef, onHover, onSelect }) {
+// The living world. Skins: lights (glow) / emoji (canvas) / meme (DOM-overlay GIFs).
+// onRenderFramePost plays transient bursts + floating event labels, and syncs the GIF overlay.
+export default function World({ graphData, effectsRef, onHover, onSelect, skin = 'lights', memeUrls = {} }) {
   const fgRef = useRef(null);
   const wrapRef = useRef(null);
+  const overlayRef = useRef(null);
+  const imgEls = useRef(new Map());
   const particles = useRef([]);
   const rings = useRef([]);
+  const floats = useRef([]);
   const shake = useRef({ amp: 0 });
   const fit = useRef({ count: -1, at: 0 });
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+
+  const memeKey = (n) => (n.kind === 'session' ? 'session' : n.kind === 'file' ? 'file' : n.agentType);
+  const memeUrlFor = (n) => memeUrls[memeKey(n)] || null;
 
   useEffect(() => {
     const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
@@ -32,10 +38,8 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
     const tick = () => {
       const s = shake.current;
       if (wrapRef.current) {
-        if (s.amp > 0.2) {
-          wrapRef.current.style.transform = `translate(${(Math.random() - 0.5) * s.amp}px, ${(Math.random() - 0.5) * s.amp}px)`;
-          s.amp *= 0.86;
-        } else wrapRef.current.style.transform = 'translate(0,0)';
+        if (s.amp > 0.2) { wrapRef.current.style.transform = `translate(${(Math.random() - 0.5) * s.amp}px, ${(Math.random() - 0.5) * s.amp}px)`; s.amp *= 0.86; }
+        else wrapRef.current.style.transform = 'translate(0,0)';
       }
       raf = requestAnimationFrame(tick);
     };
@@ -43,20 +47,14 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // auto-frame: gently zoom-to-fit when the graph grows/shrinks
+  // auto-frame (calm), clamp zoom so big nodes never crop
   useEffect(() => {
     const id = setInterval(() => {
-      const fg = fgRef.current;
-      if (!fg) return;
-      const n = graphData.nodes.length;
-      const now = performance.now();
+      const fg = fgRef.current; if (!fg) return;
+      const n = graphData.nodes.length, now = performance.now();
       const grew = fit.current.count < 0 || Math.abs(n - fit.current.count) >= 3;
       if (n > 0 && grew && now - fit.current.at > 2200) {
-        try {
-          fg.zoomToFit(900, 150);
-          // clamp: never zoom in so far that a few big nodes crop the frame
-          setTimeout(() => { try { if (fg.zoom() > 2.6) fg.zoom(2.6, 500); } catch {} }, 960);
-        } catch {}
+        try { fg.zoomToFit(900, 150); setTimeout(() => { try { if (fg.zoom() > 2.6) fg.zoom(2.6, 500); } catch {} }, 960); } catch {}
         fit.current = { count: n, at: now };
       }
     }, 800);
@@ -64,8 +62,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
   }, [graphData]);
 
   const baseRadius = (n) => (n.kind === 'session' ? 9 : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7 : 3.6);
-  const colorOf = (n) =>
-    n.kind === 'session' ? SESSION_COLOR : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType);
+  const colorOf = (n) => (n.kind === 'session' ? SESSION_COLOR : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType));
 
   const drawNode = (node, ctx, scale) => {
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
@@ -76,97 +73,87 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
     const pulse = active ? 1 + 0.36 * Math.sin(t / 110) : 1;
     let r = Math.max(1, baseRadius(node) * breathe * pulse);
     const color = colorOf(node);
-
     let alpha = 1;
     if (node.dead) { alpha = 0.3; r = baseRadius(node) * 0.8; }
     if (node.kind === 'file') alpha = Math.max(0.32, 1 - (t - (node.lastActive || t)) / 2400);
 
-    // thinking/effort aura — deeper effort = bigger soft halo
+    // informative overlays (all skins)
     if (node.kind === 'agent' && (node.effort === 'high' || node.effort === 'max')) {
-      ctx.save();
-      ctx.globalAlpha = node.effort === 'max' ? 0.22 : 0.14;
+      ctx.save(); ctx.globalAlpha = node.effort === 'max' ? 0.22 : 0.14;
       const ag = ctx.createRadialGradient(node.x, node.y, r, node.x, node.y, r * 3.2);
       ag.addColorStop(0, color); ag.addColorStop(1, color + '00');
-      ctx.fillStyle = ag;
-      ctx.beginPath(); ctx.arc(node.x, node.y, r * 3.2, 0, 6.2832); ctx.fill();
-      ctx.restore();
+      ctx.fillStyle = ag; ctx.beginPath(); ctx.arc(node.x, node.y, r * 3.2, 0, 6.2832); ctx.fill(); ctx.restore();
     }
-
-    // permission gate — amber dashed ring while awaiting the user
     if (node.awaiting) {
-      ctx.save();
-      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 200);
-      ctx.strokeStyle = '#FFD36E';
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, r + 7, 0, 6.2832);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 200); ctx.strokeStyle = '#FFD36E'; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(node.x, node.y, r + 7, 0, 6.2832); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
     }
-
-    // rotating working-halo on active agents
     if (active && node.kind === 'agent') {
-      ctx.save();
-      ctx.globalAlpha = 0.8;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.4;
+      ctx.save(); ctx.globalAlpha = 0.8; ctx.strokeStyle = color; ctx.lineWidth = 1.4;
       const a0 = (t / 320) % 6.2832;
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, r + 4, a0, a0 + 1.6);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, r + 4, a0 + 3.14, a0 + 3.14 + 1.6);
-      ctx.stroke();
-      ctx.restore();
+      ctx.beginPath(); ctx.arc(node.x, node.y, r + 4, a0, a0 + 1.6); ctx.stroke();
+      ctx.beginPath(); ctx.arc(node.x, node.y, r + 4, a0 + 3.14, a0 + 3.14 + 1.6); ctx.stroke(); ctx.restore();
     }
 
-    // glow + solid core (+ white hot center)
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = active ? 24 : 9;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(node.x, node.y, r, 0, 6.2832);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.globalAlpha = Math.min(1, alpha + 0.2);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(node.x, node.y, Math.max(0.6, r * 0.26), 0, 6.2832);
-    ctx.fill();
-    ctx.restore();
+    // node body by skin
+    const hasMeme = skin === 'meme' && memeUrlFor(node);
+    if (skin === 'emoji') {
+      ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = color; ctx.shadowBlur = active ? 16 : 6;
+      const fs = Math.max(9, r * 2.6);
+      ctx.font = `${fs}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(emojiFor(node), node.x, node.y); ctx.restore();
+    } else if (hasMeme) {
+      // ring only; the DOM overlay draws the GIF
+      ctx.save(); ctx.globalAlpha = alpha * 0.9; ctx.strokeStyle = color; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(node.x, node.y, r + 1.5, 0, 6.2832); ctx.stroke(); ctx.restore();
+    } else {
+      ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = color; ctx.shadowBlur = active ? 24 : 9; ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(node.x, node.y, r, 0, 6.2832); ctx.fill();
+      ctx.shadowBlur = 0; ctx.globalAlpha = Math.min(1, alpha + 0.2); ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(node.x, node.y, Math.max(0.6, r * 0.26), 0, 6.2832); ctx.fill(); ctx.restore();
+    }
 
-    // floating tool glyph while a tool is running
     if (node.kind === 'agent' && node.lastTool && t - (node.lastToolAt || 0) < 1000) {
-      ctx.save();
-      ctx.globalAlpha = 0.95 - (t - node.lastToolAt) / 1000;
-      ctx.font = '6px ui-monospace, monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(toolGlyph(node.lastTool), node.x, node.y - r - 4);
-      ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.95 - (t - node.lastToolAt) / 1000; ctx.font = '6px ui-monospace, monospace'; ctx.textAlign = 'center';
+      ctx.fillText(toolGlyph(node.lastTool), node.x, node.y - r - 4); ctx.restore();
     }
-
-    // label + token count
     const fresh = node.kind !== 'file' || t - (node.lastActive || 0) < 1500;
     if (fresh && node.label && scale > 0.5) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, alpha + 0.15);
-      ctx.font = `${node.kind === 'session' ? 6 : 5}px ui-monospace, monospace`;
-      ctx.fillStyle = '#dfe7ff';
-      ctx.textAlign = 'center';
-      ctx.fillText(node.label, node.x, node.y + r + 7);
+      ctx.save(); ctx.globalAlpha = Math.min(1, alpha + 0.15); ctx.font = `${node.kind === 'session' ? 6 : 5}px ui-monospace, monospace`;
+      ctx.fillStyle = '#dfe7ff'; ctx.textAlign = 'center'; ctx.fillText(node.label, node.x, node.y + r + 7);
       if (node.kind === 'agent' && node.tokensTotal > 800 && scale > 0.9) {
-        ctx.globalAlpha = 0.6;
-        ctx.font = '4px ui-monospace, monospace';
-        ctx.fillStyle = '#FFD36E';
-        const tk = node.tokensTotal >= 1000 ? `${(node.tokensTotal / 1000).toFixed(1)}k tok` : `${node.tokensTotal} tok`;
-        ctx.fillText(tk, node.x, node.y + r + 13);
+        ctx.globalAlpha = 0.6; ctx.font = '4px ui-monospace, monospace'; ctx.fillStyle = '#FFD36E';
+        ctx.fillText(node.tokensTotal >= 1000 ? `${(node.tokensTotal / 1000).toFixed(1)}k tok` : `${node.tokensTotal} tok`, node.x, node.y + r + 13);
       }
       ctx.restore();
     }
+  };
+
+  const syncOverlay = () => {
+    const fg = fgRef.current, ov = overlayRef.current;
+    if (!fg || !ov) return;
+    const seen = new Set();
+    if (skin === 'meme') {
+      for (const node of graphData.nodes) {
+        const url = memeUrlFor(node);
+        if (!url || !Number.isFinite(node.x)) continue;
+        seen.add(node.id);
+        let el = imgEls.current.get(node.id);
+        if (!el || el.dataset.url !== url) {
+          if (el) el.remove();
+          el = document.createElement('img'); el.src = url; el.dataset.url = url; el.className = 'meme-node';
+          ov.appendChild(el); imgEls.current.set(node.id, el);
+        }
+        const sc = fg.graph2ScreenCoords(node.x, node.y);
+        const z = fg.zoom();
+        const px = Math.max(18, baseRadius(node) * 2 * z);
+        el.style.width = el.style.height = `${px}px`;
+        el.style.transform = `translate3d(${sc.x}px, ${sc.y}px, 0) translate(-50%, -50%)`;
+        el.style.opacity = node.dead ? '0.35' : '1';
+      }
+    }
+    for (const [id, el] of imgEls.current) if (!seen.has(id)) { el.remove(); imgEls.current.delete(id); }
   };
 
   const drawEffects = (ctx) => {
@@ -179,58 +166,38 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
         const node = byId?.get(fx.nodeId);
         if (!node || !Number.isFinite(node.x)) continue;
         const x = node.x, y = node.y;
-        if (fx.type === 'bloom') {
-          rings.current.push({ x, y, r: 3, max: 24 + fx.mag * 20, born: now, dur: 650, color: node.kind === 'file' ? fileColor(node.path) : '#8fe9ff' });
-        } else if (fx.type === 'shockwave') {
-          rings.current.push({ x, y, r: 4, max: 120, born: now, dur: 1100, color: '#FFD36E' });
-          rings.current.push({ x, y, r: 4, max: 90, born: now + 90, dur: 1100, color: '#8fe9ff' });
-        } else if (fx.type === 'gate') {
-          rings.current.push({ x, y, r: 3, max: 22, born: now, dur: 500, color: '#FFD36E' });
-        } else if (fx.type === 'ripple') {
-          rings.current.push({ x, y, r: 2, max: 16, born: now, dur: 420, color: '#8fe9ff' });
-        } else if (fx.type === 'confetti') {
-          for (let i = 0; i < 44; i++) {
-            const a = Math.random() * 6.2832, sp = 0.6 + Math.random() * 2.5;
-            particles.current.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.3, life: 1, g: 0.045, color: [SUCCESS_COLOR, SESSION_COLOR, '#8fe9ff'][i % 3], size: 1.6 + Math.random() * 2 });
-          }
-        } else if (fx.type === 'ember') {
-          for (let i = 0; i < 24; i++) {
-            const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7, sp = 0.4 + Math.random() * 1.5;
-            particles.current.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, g: -0.008, color: ['#ff5a5a', '#ff9d3c', '#ffd36e'][i % 3], size: 1 + Math.random() * 1.8 });
-          }
-        }
+        if (fx.type === 'bloom') rings.current.push({ x, y, r: 3, max: 24 + fx.mag * 20, born: now, dur: 650, color: node.kind === 'file' ? fileColor(node.path) : '#8fe9ff' });
+        else if (fx.type === 'shockwave') { rings.current.push({ x, y, r: 4, max: 120, born: now, dur: 1100, color: '#FFD36E' }); rings.current.push({ x, y, r: 4, max: 90, born: now + 90, dur: 1100, color: '#8fe9ff' }); }
+        else if (fx.type === 'gate') rings.current.push({ x, y, r: 3, max: 22, born: now, dur: 500, color: '#FFD36E' });
+        else if (fx.type === 'ripple') rings.current.push({ x, y, r: 2, max: 16, born: now, dur: 420, color: '#8fe9ff' });
+        else if (fx.type === 'float') floats.current.push({ x, y, text: fx.text, color: fx.color || '#8fe9ff', born: now });
+        else if (fx.type === 'confetti') for (let i = 0; i < 44; i++) { const a = Math.random() * 6.2832, sp = 0.6 + Math.random() * 2.5; particles.current.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.3, life: 1, g: 0.045, color: [SUCCESS_COLOR, SESSION_COLOR, '#8fe9ff'][i % 3], size: 1.6 + Math.random() * 2 }); }
+        else if (fx.type === 'ember') for (let i = 0; i < 24; i++) { const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.7, sp = 0.4 + Math.random() * 1.5; particles.current.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, g: -0.008, color: ['#ff5a5a', '#ff9d3c', '#ffd36e'][i % 3], size: 1 + Math.random() * 1.8 }); }
       }
     }
     ctx.save();
     for (let i = rings.current.length - 1; i >= 0; i--) {
-      const rr = rings.current[i];
-      const age = (now - rr.born) / (rr.dur || 650);
-      if (age >= 1) { rings.current.splice(i, 1); continue; }
-      if (age < 0) continue;
-      ctx.globalAlpha = (1 - age) * 0.8;
-      ctx.strokeStyle = rr.color;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.arc(rr.x, rr.y, rr.r + (rr.max - rr.r) * age, 0, 6.2832);
-      ctx.stroke();
+      const rr = rings.current[i]; const age = (now - rr.born) / (rr.dur || 650);
+      if (age >= 1) { rings.current.splice(i, 1); continue; } if (age < 0) continue;
+      ctx.globalAlpha = (1 - age) * 0.8; ctx.strokeStyle = rr.color; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(rr.x, rr.y, rr.r + (rr.max - rr.r) * age, 0, 6.2832); ctx.stroke();
     }
     for (let i = particles.current.length - 1; i >= 0; i--) {
-      const p = particles.current[i];
-      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= 0.02;
+      const p = particles.current[i]; p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life -= 0.02;
       if (p.life <= 0) { particles.current.splice(i, 1); continue; }
-      ctx.globalAlpha = Math.max(0, p.life);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x, p.y, p.size, p.size);
+      ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+    for (let i = floats.current.length - 1; i >= 0; i--) {
+      const f = floats.current[i]; const age = (now - f.born) / 1100;
+      if (age >= 1) { floats.current.splice(i, 1); continue; }
+      ctx.globalAlpha = (1 - age) * 0.9; ctx.fillStyle = f.color; ctx.font = '5px ui-monospace, monospace'; ctx.textAlign = 'center';
+      ctx.fillText(f.text, f.x, f.y - 8 - age * 16);
     }
     ctx.restore();
+    syncOverlay();
   };
 
-  const handleHover = (node) => {
-    if (!onHover) return;
-    if (!node || !fgRef.current) return onHover(null);
-    const sc = fgRef.current.graph2ScreenCoords(node.x, node.y);
-    onHover({ node, x: sc.x, y: sc.y });
-  };
+  const handleHover = (node) => { if (!onHover) return; if (!node || !fgRef.current) return onHover(null); const sc = fgRef.current.graph2ScreenCoords(node.x, node.y); onHover({ node, x: sc.x, y: sc.y }); };
 
   return (
     <div ref={wrapRef} className="world">
@@ -246,12 +213,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
         nodeCanvasObjectMode={() => 'after'}
         nodeCanvasObject={drawNode}
         nodeColor={() => 'rgba(0,0,0,0)'}
-        nodePointerAreaPaint={(node, color, ctx) => {
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(node.x, node.y, baseRadius(node) + 7, 0, 6.2832);
-          ctx.fill();
-        }}
+        nodePointerAreaPaint={(node, color, ctx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(node.x, node.y, baseRadius(node) + 7, 0, 6.2832); ctx.fill(); }}
         onNodeHover={handleHover}
         onNodeClick={(node) => onSelect && onSelect(node)}
         linkCurvature={0.12}
@@ -262,6 +224,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect }) {
         linkDirectionalParticleSpeed={0.012}
         onRenderFramePost={drawEffects}
       />
+      <div ref={overlayRef} className="meme-overlay" />
     </div>
   );
 }

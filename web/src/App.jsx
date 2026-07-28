@@ -9,17 +9,33 @@ import AgentsPanel from './components/AgentsPanel.jsx';
 import QuestLog from './components/QuestLog.jsx';
 import Toasts from './components/Toasts.jsx';
 import NodeDetail from './components/NodeDetail.jsx';
+import Timeline from './components/Timeline.jsx';
+import SkinPicker from './components/SkinPicker.jsx';
 import { GraphModel } from './lib/graphModel.js';
 import { useEventStream } from './lib/useEventStream.js';
+
+const promptText = (e) => e.raw?.prompt || e.raw?.user_prompt || e.message || 'prompt';
 
 export default function App() {
   const gmRef = useRef(new GraphModel());
   const effectsRef = useRef([]);
+  const historyRef = useRef([]);
+  const chaptersRef = useRef([]);
   const [graph, setGraph] = useState({ nodes: [], links: [], __byId: new Map() });
   const [stats, setStats] = useState({ tokens: 0, events: 0, agents: 0, files: 0, startedAt: null, todos: [], notifications: [] });
   const [ticker, setTicker] = useState([]);
   const [hover, setHover] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [chapterCount, setChapterCount] = useState(0);
+  const [skin, setSkin] = useState('lights');
+  const [memeUrls, setMemeUrls] = useState({});
+  const [cinematic, setCinematic] = useState(false);
+
+  // replay
+  const [replayId, setReplayId] = useState(null);
+  const [replayGraph, setReplayGraph] = useState(null);
+  const replayEffects = useRef([]);
+  const replayTimer = useRef(null);
 
   const handlerRef = useRef();
   handlerRef.current = useCallback((batch) => {
@@ -27,6 +43,16 @@ export default function App() {
     for (const e of batch) {
       const fx = gm.apply(e);
       if (fx.length) effectsRef.current.push(...fx);
+      historyRef.current.push(e);
+      if (historyRef.current.length > 8000) historyRef.current.shift();
+      // chapters: new one on session start or a user prompt
+      if (e.kind === 'session.start' || e.kind === 'prompt') {
+        chaptersRef.current.push({ id: e.id, kind: e.kind === 'prompt' ? 'prompt' : 'session', label: e.kind === 'prompt' ? promptText(e) : 'session start', ts: e.ts, events: [] });
+        if (chaptersRef.current.length > 60) chaptersRef.current.shift();
+        setChapterCount(chaptersRef.current.length);
+      }
+      const cur = chaptersRef.current[chaptersRef.current.length - 1];
+      if (cur) cur.events.push(e);
     }
     setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById });
     setStats({ ...gm.stats });
@@ -35,36 +61,68 @@ export default function App() {
 
   const status = useEventStream(handlerRef);
 
-  // periodic groom so idle sessions stay tidy (event-driven grooming covers active ones)
+  // periodic groom so idle sessions stay tidy
   useEffect(() => {
     const id = setInterval(() => {
-      const gm = gmRef.current;
-      const before = gm.nodes.length;
+      const gm = gmRef.current; const before = gm.nodes.length;
       gm.groom(performance.now());
-      if (gm.nodes.length !== before) {
-        setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById });
-        setStats({ ...gm.stats });
-      }
+      if (gm.nodes.length !== before) { setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById }); setStats({ ...gm.stats }); }
     }, 1500);
     return () => clearInterval(id);
   }, []);
 
-  const empty = graph.nodes.length === 0;
+  // cinematic mode (F) — fade chrome and just watch
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'f' || e.key === 'F') setCinematic((c) => !c);
+      if (e.key === 'Escape') { setCinematic(false); backToLive(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const backToLive = () => {
+    if (replayTimer.current) clearInterval(replayTimer.current);
+    replayTimer.current = null;
+    setReplayId(null); setReplayGraph(null);
+  };
+
+  const startReplay = (chapter) => {
+    if (replayTimer.current) clearInterval(replayTimer.current);
+    const gm2 = new GraphModel({ groom: false });
+    replayEffects.current = [];
+    setReplayId(chapter.id);
+    const evs = chapter.events;
+    let i = 0;
+    const step = Math.max(45, Math.floor(4200 / Math.max(1, evs.length)));
+    setReplayGraph({ nodes: [], links: [], __byId: gm2.nodesById });
+    replayTimer.current = setInterval(() => {
+      if (i >= evs.length) { clearInterval(replayTimer.current); replayTimer.current = null; return; }
+      const fx = gm2.apply(evs[i]);
+      if (fx.length) replayEffects.current.push(...fx);
+      setReplayGraph({ nodes: [...gm2.nodes], links: [...gm2.links], __byId: gm2.nodesById });
+      i++;
+    }, step);
+  };
+
+  const empty = graph.nodes.length === 0 && !replayId;
   const mood = stats.agents > 2 ? '🐠' : stats.agents > 0 ? '🐟' : '😴';
   const selected = selectedId ? graph.__byId.get(selectedId) : null;
   const toasts = (stats.notifications || []).filter((n) => Date.now() - n.t < 5000);
+  const shownGraph = replayId ? (replayGraph || { nodes: [], links: [], __byId: new Map() }) : graph;
+  const replayChapter = replayId ? chaptersRef.current.find((c) => c.id === replayId) : null;
 
   return (
-    <div className="app">
+    <div className={`app ${cinematic ? 'cinematic' : ''}`}>
       <Starfield />
-      <World graphData={graph} effectsRef={effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} />
+      <World graphData={shownGraph} effectsRef={replayId ? replayEffects : effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} skin={skin} memeUrls={memeUrls} />
       <div className="vignette" />
 
-      {stats.prompt && (
-        <div className="promptbar glass">
-          <span className="pb-tag">task</span>
-          <span className="pb-text">{stats.prompt.length > 120 ? stats.prompt.slice(0, 119) + '…' : stats.prompt}</span>
-        </div>
+      {stats.prompt && !replayId && (
+        <div className="promptbar glass"><span className="pb-tag">task</span><span className="pb-text">{stats.prompt.length > 120 ? stats.prompt.slice(0, 119) + '…' : stats.prompt}</span></div>
+      )}
+      {replayChapter && (
+        <div className="promptbar glass replaybar"><span className="pb-tag rp">▮ replay</span><span className="pb-text">{replayChapter.label}</span><button className="rp-live" onClick={backToLive}>✕ live</button></div>
       )}
 
       <HUD status={status} stats={stats} />
@@ -73,8 +131,10 @@ export default function App() {
       <QuestLog todos={stats.todos} />
       <Toasts items={toasts} />
       <Legend />
+      <SkinPicker skin={skin} setSkin={setSkin} memeUrls={memeUrls} setMemeUrls={setMemeUrls} />
       <Tooltip hover={hover} />
       <NodeDetail node={selected} onClose={() => setSelectedId(null)} />
+      <Timeline chapters={chaptersRef.current} replayId={replayId} onSelect={startReplay} onLive={backToLive} />
 
       {empty && (
         <div className="empty">
@@ -85,7 +145,7 @@ export default function App() {
       )}
 
       <div className="mascot" title="fishbowl mood">{mood}</div>
-      <div className="hint">click any node to inspect · agents pulse when working · 🎉 on task done · ember on fail</div>
+      <div className="hint">click a node to inspect · click the timeline to replay · press F for cinematic</div>
     </div>
   );
 }

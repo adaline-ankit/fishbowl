@@ -44,3 +44,26 @@ export function toolGlyph(tool) {
 export function agentColor(type) {
   return AGENT_COLORS[type] || AGENT_COLORS.subagent;
 }
+
+// ---- Skins: nodes can render as emoji or memes/GIFs instead of lights ----
+const EMOJI = {
+  session: '🌟', main: '🧠', explorer: '🔭', reviewer: '🧐', tester: '🧪',
+  refactorer: '🔧', security: '🛡️', subagent: '🤖',
+};
+const FILE_EMOJI = { py: '🐍', ts: '🟦', tsx: '⚛️', js: '💛', json: '📦', md: '📝', css: '🎨', html: '🌐', sh: '🐚', go: '🐹', rs: '🦀' };
+export function emojiFor(node) {
+  if (node.kind === 'session') return EMOJI.session;
+  if (node.kind === 'file') return FILE_EMOJI[(node.path || '').split('.').pop()] || '📄';
+  return EMOJI[node.agentType] || EMOJI.subagent;
+}
+
+// default GIF search terms per node type (used by the meme skin's Giphy search)
+export const MEME_TERMS = {
+  session: 'star', main: 'robot brain', explorer: 'searching', reviewer: 'thinking',
+  tester: 'science lab', refactorer: 'fixing', security: 'shield guard', subagent: 'robot', file: 'document',
+};
+export function memeTermFor(node) {
+  if (node.kind === 'session') return MEME_TERMS.session;
+  if (node.kind === 'file') return MEME_TERMS.file;
+  return MEME_TERMS[node.agentType] || MEME_TERMS.subagent;
+}
