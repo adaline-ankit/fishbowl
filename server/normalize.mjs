@@ -24,11 +24,25 @@ const CC_KIND = {
   PermissionRequest: 'permission.req',
   PermissionDenied: 'permission.deny',
   Notification: 'notification',
-  Stop: 'session.end',
+  // Claude Code fires `Stop` after EVERY assistant turn — NOT at session end. Mapping it to
+  // session.end used to kill every agent each turn (AGENTS → 0). It's a turn boundary.
+  Stop: 'turn.end',
+  SubagentStop: 'subagent.stop',
+  SessionEnd: 'session.end',
 };
 
+// A PostToolUse whose result carries an error is a real tool failure (Claude Code has no
+// dedicated failure hook — the error rides inside the PostToolUse payload).
+function isToolFailure(p) {
+  const r = p.tool_response ?? p.tool_result ?? p.response;
+  if (r && typeof r === 'object' && (r.error || r.is_error || r.status === 'error')) return true;
+  if (typeof r === 'string' && /^error\b/i.test(r.trim())) return true;
+  return false;
+}
+
 export function fromClaudeHook(p = {}) {
-  const kind = CC_KIND[p.hook_event_name] || 'notification';
+  let kind = CC_KIND[p.hook_event_name] || 'notification';
+  if (p.hook_event_name === 'PostToolUse' && isToolFailure(p)) kind = 'tool.fail';
   const file =
     p.tool_input?.file_path || p.tool_input?.path || p.file_path || null;
   // TodoWrite carries the live task list — surface it as a quest log
@@ -50,7 +64,7 @@ export function fromClaudeHook(p = {}) {
     tokens: p.tokens || null,
     todos,
     message: p.message || p.notification || null,
-    status: p.hook_event_name === 'PostToolUseFailure' || p.hook_event_name === 'PermissionDenied' ? 'error' : 'ok',
+    status: kind === 'tool.fail' || p.hook_event_name === 'PermissionDenied' ? 'error' : 'ok',
     raw: p,
   };
 }

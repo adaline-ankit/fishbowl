@@ -16,6 +16,7 @@ const META = {
   'permission.deny': { s: '⛔', c: '#FF5A5A' },
   compact: { s: '🗜', c: '#8fe9ff' },
   'compact.done': { s: '🗜', c: '#8fe9ff' },
+  'turn.end': { s: '↵', c: '#7f8bb0' },
   'session.end': { s: '⏹', c: '#7f8bb0' },
   notification: { s: '•', c: '#7f8bb0' },
 };

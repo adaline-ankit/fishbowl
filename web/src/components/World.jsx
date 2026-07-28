@@ -2,9 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
 import { agentColor, fileColor, toolGlyph, emojiFor, SESSION_COLOR, SUCCESS_COLOR, BG } from '../lib/palette.js';
 
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 // The living world. Skins: lights (glow) / emoji (canvas) / meme (DOM-overlay GIFs).
 // onRenderFramePost plays transient bursts + floating event labels, and syncs the GIF overlay.
-export default function World({ graphData, effectsRef, onHover, onSelect, skin = 'lights', memeUrls = {} }) {
+export default function World({ graphData, effectsRef, onHover, onSelect, skin = 'lights', memeUrls = {}, frozen = false, selectedId = null }) {
   const fgRef = useRef(null);
   const wrapRef = useRef(null);
   const overlayRef = useRef(null);
@@ -19,6 +29,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
   // read via refs so the cached onRenderFramePost/nodeCanvasObject closures never go stale
   const skinRef = useRef(skin); skinRef.current = skin;
   const memeUrlsRef = useRef(memeUrls); memeUrlsRef.current = memeUrls;
+  const selectedIdRef = useRef(selectedId); selectedIdRef.current = selectedId;
   const memeKey = (n) => (n.kind === 'session' ? 'session' : n.kind === 'file' ? 'file' : n.agentType);
   const memeUrlFor = (n) => memeUrlsRef.current[memeKey(n)] || null;
 
@@ -50,19 +61,25 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  // auto-frame (calm), clamp zoom so big nodes never crop
+  // auto-frame (calm), clamp zoom so big nodes never crop.
+  // IMPORTANT: stop yanking the view once the user is interacting — a constantly re-framing graph
+  // makes nodes impossible to click. We only re-fit on meaningful growth, at most every 4.5s, and
+  // never within 9s of a hover/click (so you can actually click around and inspect things).
+  const lastInteract = useRef(0);
   useEffect(() => {
     const id = setInterval(() => {
       const fg = fgRef.current; if (!fg) return;
       const n = graphData.nodes.length, now = performance.now();
-      const grew = fit.current.count < 0 || Math.abs(n - fit.current.count) >= 3;
-      if (n > 0 && grew && now - fit.current.at > 2200) {
+      const sinceInteract = now - lastInteract.current;
+      const growth = fit.current.count < 0 ? Infinity : n - fit.current.count;
+      const bigGrowth = fit.current.count < 0 || growth >= Math.max(6, fit.current.count * 0.35);
+      if (!frozen && n > 0 && bigGrowth && now - fit.current.at > 4500 && sinceInteract > 9000) {
         try { fg.zoomToFit(900, 150); setTimeout(() => { try { if (fg.zoom() > 2.6) fg.zoom(2.6, 500); } catch {} }, 960); } catch {}
         fit.current = { count: n, at: now };
       }
-    }, 800);
+    }, 900);
     return () => clearInterval(id);
-  }, [graphData]);
+  }, [graphData, frozen]);
 
   const baseRadius = (n) => (n.kind === 'session' ? 9 : n.kind === 'prompt' ? 6.5 : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7 : 3.6);
   const colorOf = (n) => (n.kind === 'session' ? SESSION_COLOR : n.kind === 'prompt' ? '#B388FF' : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType));
@@ -128,14 +145,31 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
       ctx.save(); ctx.globalAlpha = 0.95 - (t - node.lastToolAt) / 1000; ctx.font = '6px ui-monospace, monospace'; ctx.textAlign = 'center';
       ctx.fillText(toolGlyph(node.lastTool), node.x, node.y - r - 4); ctx.restore();
     }
-    // persisted files keep their names when zoomed in (not just while fresh)
-    const showLabel = node.kind !== 'file' ? scale > 0.5 : (scale > 0.8 || t - (node.lastActive || 0) < 1500);
-    if (showLabel && node.label && scale > 0.5) {
-      ctx.save(); ctx.globalAlpha = Math.min(1, alpha + 0.15); ctx.font = `${node.kind === 'session' ? 6 : 5}px ui-monospace, monospace`;
-      ctx.fillStyle = '#dfe7ff'; ctx.textAlign = 'center'; ctx.fillText(node.label, node.x, node.y + r + 7);
+    // labels: sessions & agents always readable; files/prompts only when zoomed in, recently
+    // active, or selected — so idle constellations don't drown in overlapping text. Each label
+    // gets a dark pill behind it so it stays legible over links and neighbouring labels.
+    const isSel = node.id === selectedIdRef.current;
+    const emphasize = isSel || t - (node.lastActive || 0) < 1800;
+    const showLabel = (node.kind === 'session' || node.kind === 'agent')
+      ? scale > 0.35
+      : (scale > 0.85 || emphasize);
+    if (showLabel && node.label) {
+      const full = node.label.length > 22 ? node.label.slice(0, 21) + '…' : node.label;
+      const fs = node.kind === 'session' ? 6 : 5;
+      const ly = node.y + r + 7;
+      ctx.save();
+      ctx.font = `${fs}px ui-monospace, monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      const tw = ctx.measureText(full).width;
+      ctx.globalAlpha = Math.min(0.82, alpha + 0.2);
+      ctx.fillStyle = isSel ? 'rgba(143,233,255,0.16)' : 'rgba(8,10,18,0.62)';
+      roundRect(ctx, node.x - tw / 2 - 3, ly - fs, tw + 6, fs + 4, 3); ctx.fill();
+      ctx.globalAlpha = Math.min(1, alpha + 0.25);
+      ctx.fillStyle = isSel ? '#ffffff' : '#dfe7ff';
+      ctx.fillText(full, node.x, ly);
       if (node.kind === 'agent' && node.tokensTotal > 800 && scale > 0.9) {
-        ctx.globalAlpha = 0.6; ctx.font = '4px ui-monospace, monospace'; ctx.fillStyle = '#FFD36E';
-        ctx.fillText(node.tokensTotal >= 1000 ? `${(node.tokensTotal / 1000).toFixed(1)}k tok` : `${node.tokensTotal} tok`, node.x, node.y + r + 13);
+        ctx.globalAlpha = 0.7; ctx.font = '4px ui-monospace, monospace'; ctx.fillStyle = '#FFD36E';
+        ctx.fillText(node.tokensTotal >= 1000 ? `${(node.tokensTotal / 1000).toFixed(1)}k tok` : `${node.tokensTotal} tok`, node.x, ly + 6);
       }
       ctx.restore();
     }
@@ -208,7 +242,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     syncOverlay();
   };
 
-  const handleHover = (node) => { if (!onHover) return; if (!node || !fgRef.current) return onHover(null); const sc = fgRef.current.graph2ScreenCoords(node.x, node.y); onHover({ node, x: sc.x, y: sc.y }); };
+  const handleHover = (node) => { if (node) lastInteract.current = performance.now(); if (!onHover) return; if (!node || !fgRef.current) return onHover(null); const sc = fgRef.current.graph2ScreenCoords(node.x, node.y); onHover({ node, x: sc.x, y: sc.y }); };
 
   return (
     <div ref={wrapRef} className="world">
@@ -218,7 +252,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
         width={size.w}
         height={size.h}
         backgroundColor="rgba(0,0,0,0)"
-        cooldownTime={15000}
+        cooldownTime={4000}
         d3VelocityDecay={0.3}
         nodeRelSize={5}
         nodeCanvasObjectMode={() => 'after'}
@@ -226,7 +260,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
         nodeColor={() => 'rgba(0,0,0,0)'}
         nodePointerAreaPaint={(node, color, ctx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(node.x, node.y, baseRadius(node) + 7, 0, 6.2832); ctx.fill(); }}
         onNodeHover={handleHover}
-        onNodeClick={(node) => onSelect && onSelect(node)}
+        onNodeClick={(node) => { lastInteract.current = performance.now(); onSelect && onSelect(node); }}
         linkCurvature={0.12}
         linkColor={(l) => (performance.now() < (l.activeUntil || 0) ? '#8fe9ff' : '#252d47')}
         linkWidth={(l) => (performance.now() < (l.activeUntil || 0) ? 1.7 : 0.6)}

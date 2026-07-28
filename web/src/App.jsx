@@ -37,6 +37,7 @@ export default function App() {
   const replayEffects = useRef([]);
   const replayTimer = useRef(null);
 
+  const lastCounts = useRef({ n: -1, l: -1 });
   const handlerRef = useRef();
   handlerRef.current = useCallback((batch) => {
     const gm = gmRef.current;
@@ -54,7 +55,16 @@ export default function App() {
       const cur = chaptersRef.current[chaptersRef.current.length - 1];
       if (cur) cur.events.push(e);
     }
-    setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById });
+    // Only push a NEW graph object when the structure (node/link count) actually changed. Node
+    // visuals (heat/pulse/dead/label) are read from stable node refs every frame in the canvas
+    // renderer, so we don't need a React update for them — and NOT re-sending graphData on every
+    // event stops react-force-graph from reheating its physics constantly (which made nodes drift
+    // and impossible to click). The graph now settles between real structural changes.
+    const nc = gm.nodes.length, lc = gm.links.length;
+    if (nc !== lastCounts.current.n || lc !== lastCounts.current.l) {
+      lastCounts.current = { n: nc, l: lc };
+      setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById });
+    }
     setStats({ ...gm.stats });
     setTicker((prev) => [...batch.slice().reverse(), ...prev].slice(0, 44));
   }, []);
@@ -115,7 +125,7 @@ export default function App() {
   return (
     <div className={`app ${cinematic ? 'cinematic' : ''}`}>
       <Starfield />
-      <World graphData={shownGraph} effectsRef={replayId ? replayEffects : effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} skin={skin} memeUrls={memeUrls} />
+      <World graphData={shownGraph} effectsRef={replayId ? replayEffects : effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} skin={skin} memeUrls={memeUrls} frozen={!!selectedId} selectedId={selectedId} />
       <div className="vignette" />
 
       {stats.prompt && !replayId && (
@@ -132,8 +142,17 @@ export default function App() {
       <Toasts items={toasts} />
       <Legend />
       <SkinPicker skin={skin} setSkin={setSkin} memeUrls={memeUrls} setMemeUrls={setMemeUrls} />
-      <Tooltip hover={hover} />
-      <NodeDetail node={selected} onClose={() => setSelectedId(null)} />
+      <Tooltip hover={hover && hover.node?.id !== selectedId ? hover : null} />
+      <NodeDetail
+        node={selected}
+        onClose={() => setSelectedId(null)}
+        onPick={(ref) => {
+          if (ref?.kind === 'file' && ref.path) {
+            const hit = graph.nodes.find((n) => n.kind === 'file' && n.path === ref.path);
+            if (hit) setSelectedId(hit.id);
+          }
+        }}
+      />
       <Timeline chapters={chaptersRef.current} replayId={replayId} onSelect={startReplay} onLive={backToLive} />
 
       {empty && (

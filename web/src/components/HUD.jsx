@@ -7,6 +7,7 @@ const SOURCE_LABEL = { sim: 'simulated', claude: 'claude code', codex: 'codex' }
 export default function HUD({ status, stats }) {
   const [elapsed, setElapsed] = useState(0);
   const [tps, setTps] = useState(0);
+  const [eps, setEps] = useState(0);
   const prev = useRef({ tokens: 0, events: 0, t: Date.now() });
   const series = useRef(Array(48).fill(0));
   const spark = useRef(null);
@@ -18,7 +19,7 @@ export default function HUD({ status, stats }) {
       const dt = (now - prev.current.t) / 1000;
       const dTok = (stats.tokens || 0) - prev.current.tokens;
       const dEv = (stats.events || 0) - prev.current.events;
-      if (dt > 0) setTps(Math.max(0, Math.round(dTok / dt)));
+      if (dt > 0) { setTps(Math.max(0, Math.round(dTok / dt))); setEps(Math.max(0, +(dEv / dt).toFixed(1))); }
       series.current.push(Math.max(0, dEv)); series.current.shift();
       prev.current = { tokens: stats.tokens || 0, events: stats.events || 0, t: now };
       drawSpark();
@@ -41,6 +42,7 @@ export default function HUD({ status, stats }) {
     }
   };
 
+  const hasTokens = (stats.tokens || 0) > 0;
   const cost = ((stats.tokens || 0) / 1_000_000) * 4;
   const types = Object.entries(stats.byType || {}).sort((a, b) => b[1] - a[1]);
 
@@ -54,11 +56,13 @@ export default function HUD({ status, stats }) {
       </div>
       <div className="hud-grid">
         <Stat label="agents" value={stats.agents ?? 0} accent="#57E0FF" />
+        <Stat label="sessions" value={stats.sessions ?? 0} accent="#FFD36E" />
         <Stat label="files" value={stats.files ?? 0} accent="#7CFF9B" />
-        <Stat label="tok/s" value={fmt(tps)} accent="#8fe9ff" />
-        <Stat label="tokens" value={fmt(stats.tokens ?? 0)} accent="#FFD36E" />
         <Stat label="events" value={fmt(stats.events ?? 0)} accent="#B388FF" />
-        <Stat label="~cost" value={`$${cost.toFixed(3)}`} accent="#FF6E9C" />
+        <Stat label="ops/s" value={fmt(eps)} accent="#8fe9ff" />
+        {hasTokens
+          ? <Stat label="~cost" value={`$${cost.toFixed(3)}`} accent="#FF6E9C" />
+          : <Stat label="tokens" value={fmt(stats.tokens ?? 0)} accent="#FF6E9C" />}
       </div>
       <div className="spark-row">
         <canvas ref={spark} width={224} height={26} className="spark" />
