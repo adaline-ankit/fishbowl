@@ -1,0 +1,17 @@
+{
+  "_comment": "Merge this into ~/.claude/settings.json to stream real Claude Code events into Fishbowl. Observer-only: the receiver always returns {continue:true}. Run `npm run install-hooks` to merge automatically (with a backup).",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "SubagentStop": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "TaskCreated": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "TaskCompleted": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "FileChanged": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PreCompact": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }]
+  }
+}

@@ -1,0 +1,47 @@
+:root {
+  --bg: #0a0b12;
+  --ink: #dfe7ff;
+  --muted: #7f8bb0;
+  --panel: rgba(16, 20, 36, 0.66);
+  --border: rgba(120, 150, 220, 0.18);
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; width: 100%; background: var(--bg); overflow: hidden; }
+body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+
+.app { position: relative; width: 100vw; height: 100vh; }
+.world { position: absolute; inset: 0; will-change: transform; }
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* HUD top-left */
+.hud { position: absolute; top: 18px; left: 18px; padding: 14px 16px; min-width: 240px; z-index: 5; }
+.hud-title { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.logo { font-size: 15px; font-weight: 700; letter-spacing: 0.5px; }
+.status-txt { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 8px currentColor; }
+.dot.live { background: #7CFF9B; color: #7CFF9B; }
+.dot.connecting { background: #FFD36E; color: #FFD36E; }
+.dot.reconnecting { background: #FF5A5A; color: #FF5A5A; }
+
+.hud-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 18px; }
+.stat-val { font-size: 20px; font-weight: 700; line-height: 1; text-shadow: 0 0 12px currentColor; }
+.stat-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 3px; }
+
+/* Ticker right */
+.ticker { position: absolute; top: 18px; right: 18px; width: 300px; max-height: 70vh; padding: 12px 6px 12px 12px; z-index: 5; display: flex; flex-direction: column; }
+.ticker-head { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; padding-left: 4px; }
+.ticker-list { list-style: none; margin: 0; padding: 0 6px 0 0; overflow: hidden; }
+.ticker-list li { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 11px; }
+.tk-sym { width: 12px; text-align: center; text-shadow: 0 0 8px currentColor; flex: none; }
+.tk-txt { color: #c4cdec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); letter-spacing: 0.4px; z-index: 5; opacity: 0.7; }
