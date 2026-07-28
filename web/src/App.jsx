@@ -2,6 +2,9 @@ import React, { useCallback, useRef, useState } from 'react';
 import World from './components/World.jsx';
 import Ticker from './components/Ticker.jsx';
 import HUD from './components/HUD.jsx';
+import Legend from './components/Legend.jsx';
+import Tooltip from './components/Tooltip.jsx';
+import Starfield from './components/Starfield.jsx';
 import { GraphModel } from './lib/graphModel.js';
 import { useEventStream } from './lib/useEventStream.js';
 
@@ -11,6 +14,7 @@ export default function App() {
   const [graph, setGraph] = useState({ nodes: [], links: [], __byId: new Map() });
   const [stats, setStats] = useState({ tokens: 0, events: 0, agents: 0, files: 0, startedAt: null });
   const [ticker, setTicker] = useState([]);
+  const [hover, setHover] = useState(null);
 
   const handlerRef = useRef();
   handlerRef.current = useCallback((batch) => {
@@ -19,19 +23,37 @@ export default function App() {
       const fx = gm.apply(e);
       if (fx.length) effectsRef.current.push(...fx);
     }
-    // new array wrappers (stable node objects → positions persist, new identity → re-render)
     setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById });
     setStats({ ...gm.stats });
     setTicker((prev) => [...batch.slice().reverse(), ...prev].slice(0, 44));
   }, []);
 
   const status = useEventStream(handlerRef);
+  const empty = graph.nodes.length === 0;
+  const mood = stats.agents > 2 ? '🐠' : stats.agents > 0 ? '🐟' : '😴';
 
   return (
     <div className="app">
-      <World graphData={graph} effectsRef={effectsRef} />
+      <Starfield />
+      <World graphData={graph} effectsRef={effectsRef} onHover={setHover} />
+      <div className="vignette" />
+
       <HUD status={status} stats={stats} />
       <Ticker events={ticker} />
+      <Legend />
+      <Tooltip hover={hover} />
+
+      {empty && (
+        <div className="empty">
+          <div className="empty-fish">🐠</div>
+          <div className="empty-title">waiting for a session…</div>
+          <div className="empty-sub">
+            run <code>claude</code> in a hooked repo, or the simulator will start swimming shortly
+          </div>
+        </div>
+      )}
+
+      <div className="mascot" title="fishbowl mood">{mood}</div>
       <div className="hint">agents spawn · pulse when working · bloom on file edits · 🎉 on task done · ember on fail</div>
     </div>
   );

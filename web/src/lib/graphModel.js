@@ -102,17 +102,22 @@ export class GraphModel {
       }
       case 'tool.pre': {
         const a = ensureAgent();
-        this._touch(a, 700);
+        a.lastTool = e.tool_name;
+        a.lastToolAt = performance.now();
+        this._touch(a, 900);
         const l = this._link(e.parent_id ? `agent:${e.parent_id}` : sessionNodeId, agentKey, 'spawn');
-        l.activeUntil = performance.now() + 700;
+        l.activeUntil = performance.now() + 900;
+        fx.push({ type: 'ripple', nodeId: agentKey, mag: 0.5 });
         break;
       }
       case 'tool.post': {
         const a = ensureAgent();
+        a.lastTool = e.tool_name;
+        a.lastToolAt = performance.now();
         const burn = (e.tokens?.in || 0) + (e.tokens?.out || 0);
         a.heat = Math.min(1, a.heat + burn / 9000);
         this.stats.tokens += burn;
-        this._touch(a, 700);
+        this._touch(a, 800);
         if (e.file) {
           const fid = `file:${e.file}`;
           const f = this._node(fid, { kind: 'file', label: e.file.split('/').pop(), path: e.file });
@@ -154,9 +159,14 @@ export class GraphModel {
     }
 
     // recompute cheap stats
-    this.stats.agents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead).length;
+    const liveAgents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead);
+    this.stats.agents = liveAgents.length;
     this.stats.files = this.nodes.filter((n) => n.kind === 'file').length;
     this.stats.session = this.session_id;
+    this.stats.source = e.agent || this.stats.source || 'sim';
+    const byType = {};
+    for (const a of liveAgents) byType[a.agentType] = (byType[a.agentType] || 0) + 1;
+    this.stats.byType = byType;
     return fx;
   }
 }

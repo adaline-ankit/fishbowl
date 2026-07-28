@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
-import { agentColor, SESSION_COLOR, FILE_COLOR, SUCCESS_COLOR, BG } from '../lib/palette.js';
+import { agentColor, fileColor, toolGlyph, SESSION_COLOR, SUCCESS_COLOR, FILE_COLOR, BG } from '../lib/palette.js';
 
-// The living world. Custom canvas draw = glow / breathing / pulse; onRenderFramePost plays
-// transient particle bursts (confetti on success, embers on failure, bloom rings on spawn).
-export default function World({ graphData, effectsRef }) {
+// The living world. Custom canvas draw = glow / breathing / pulse / working-halo / tool glyph;
+// onRenderFramePost plays transient bursts (confetti/ember/bloom/ripple). Auto-frames the graph.
+export default function World({ graphData, effectsRef, onHover }) {
   const fgRef = useRef(null);
   const wrapRef = useRef(null);
   const particles = useRef([]);
   const rings = useRef([]);
   const shake = useRef({ amp: 0 });
+  const fit = useRef({ count: -1, at: 0 });
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   useEffect(() => {
@@ -21,11 +22,11 @@ export default function World({ graphData, effectsRef }) {
   useEffect(() => {
     const fg = fgRef.current;
     if (!fg) return;
-    fg.d3Force('charge')?.strength(-160);
-    fg.d3Force('link')?.distance((l) => (l.kind === 'touch' ? 46 : 66));
+    fg.d3Force('charge')?.strength(-170);
+    fg.d3Force('link')?.distance((l) => (l.kind === 'touch' ? 44 : 64));
   }, []);
 
-  // container shake decay (CSS transform on wrapper)
+  // container shake decay
   useEffect(() => {
     let raf = 0;
     const tick = () => {
@@ -34,9 +35,7 @@ export default function World({ graphData, effectsRef }) {
         if (s.amp > 0.2) {
           wrapRef.current.style.transform = `translate(${(Math.random() - 0.5) * s.amp}px, ${(Math.random() - 0.5) * s.amp}px)`;
           s.amp *= 0.86;
-        } else {
-          wrapRef.current.style.transform = 'translate(0,0)';
-        }
+        } else wrapRef.current.style.transform = 'translate(0,0)';
       }
       raf = requestAnimationFrame(tick);
     };
@@ -44,25 +43,56 @@ export default function World({ graphData, effectsRef }) {
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const baseRadius = (n) => (n.kind === 'session' ? 10 : n.kind === 'agent' ? 6 + (n.heat || 0) * 11 : 4);
-  const nodeColor = (n) =>
-    n.kind === 'session' ? SESSION_COLOR : n.kind === 'file' ? FILE_COLOR : agentColor(n.agentType);
+  // auto-frame: gently zoom-to-fit when the graph grows/shrinks
+  useEffect(() => {
+    const id = setInterval(() => {
+      const fg = fgRef.current;
+      if (!fg) return;
+      const n = graphData.nodes.length;
+      const now = performance.now();
+      if (n > 0 && n !== fit.current.count && now - fit.current.at > 1400) {
+        try { fg.zoomToFit(700, 95); } catch {}
+        fit.current = { count: n, at: now };
+      }
+    }, 700);
+    return () => clearInterval(id);
+  }, [graphData]);
 
-  const drawNode = (node, ctx) => {
+  const baseRadius = (n) => (n.kind === 'session' ? 9 : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7 : 3.6);
+  const colorOf = (n) =>
+    n.kind === 'session' ? SESSION_COLOR : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType);
+
+  const drawNode = (node, ctx, scale) => {
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
     const t = performance.now();
     if (node.__phase === undefined) node.__phase = Math.random() * 6.28;
     const active = t < (node.pulseUntil || 0);
     const breathe = 1 + 0.08 * Math.sin(t / 620 + node.__phase);
-    const pulse = active ? 1 + 0.38 * Math.sin(t / 110) : 1;
+    const pulse = active ? 1 + 0.36 * Math.sin(t / 110) : 1;
     let r = Math.max(1, baseRadius(node) * breathe * pulse);
-    const color = nodeColor(node);
+    const color = colorOf(node);
 
     let alpha = 1;
     if (node.dead) { alpha = 0.3; r = baseRadius(node) * 0.8; }
-    if (node.kind === 'file') alpha = Math.max(0.3, 1 - (t - (node.lastActive || t)) / 2400);
+    if (node.kind === 'file') alpha = Math.max(0.32, 1 - (t - (node.lastActive || t)) / 2400);
 
-    // glow (shadow) + solid core — core drawn even if glow is a no-op
+    // rotating working-halo on active agents
+    if (active && node.kind === 'agent') {
+      ctx.save();
+      ctx.globalAlpha = 0.8;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      const a0 = (t / 320) % 6.2832;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, r + 4, a0, a0 + 1.6);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, r + 4, a0 + 3.14, a0 + 3.14 + 1.6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // glow + solid core (+ white hot center)
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.shadowColor = color;
@@ -71,18 +101,27 @@ export default function World({ graphData, effectsRef }) {
     ctx.beginPath();
     ctx.arc(node.x, node.y, r, 0, 6.2832);
     ctx.fill();
-    // inner hot dot for extra glow punch
     ctx.shadowBlur = 0;
     ctx.globalAlpha = Math.min(1, alpha + 0.2);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(node.x, node.y, Math.max(0.6, r * 0.28), 0, 6.2832);
+    ctx.arc(node.x, node.y, Math.max(0.6, r * 0.26), 0, 6.2832);
     ctx.fill();
     ctx.restore();
 
+    // floating tool glyph while a tool is running
+    if (node.kind === 'agent' && node.lastTool && t - (node.lastToolAt || 0) < 1000) {
+      ctx.save();
+      ctx.globalAlpha = 0.95 - (t - node.lastToolAt) / 1000;
+      ctx.font = '6px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(toolGlyph(node.lastTool), node.x, node.y - r - 4);
+      ctx.restore();
+    }
+
     // label
     const fresh = node.kind !== 'file' || t - (node.lastActive || 0) < 1500;
-    if (fresh && node.label) {
+    if (fresh && node.label && scale > 0.5) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, alpha + 0.15);
       ctx.font = `${node.kind === 'session' ? 6 : 5}px ui-monospace, monospace`;
@@ -104,10 +143,12 @@ export default function World({ graphData, effectsRef }) {
         if (!node || !Number.isFinite(node.x)) continue;
         const x = node.x, y = node.y;
         if (fx.type === 'bloom') {
-          rings.current.push({ x, y, r: 3, max: 24 + fx.mag * 20, born: now, color: node.kind === 'file' ? FILE_COLOR : '#8fe9ff' });
+          rings.current.push({ x, y, r: 3, max: 24 + fx.mag * 20, born: now, dur: 650, color: node.kind === 'file' ? fileColor(node.path) : '#8fe9ff' });
+        } else if (fx.type === 'ripple') {
+          rings.current.push({ x, y, r: 2, max: 16, born: now, dur: 420, color: '#8fe9ff' });
         } else if (fx.type === 'confetti') {
-          for (let i = 0; i < 42; i++) {
-            const a = Math.random() * 6.2832, sp = 0.6 + Math.random() * 2.4;
+          for (let i = 0; i < 44; i++) {
+            const a = Math.random() * 6.2832, sp = 0.6 + Math.random() * 2.5;
             particles.current.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1.3, life: 1, g: 0.045, color: [SUCCESS_COLOR, SESSION_COLOR, '#8fe9ff'][i % 3], size: 1.6 + Math.random() * 2 });
           }
         } else if (fx.type === 'ember') {
@@ -121,11 +162,11 @@ export default function World({ graphData, effectsRef }) {
     ctx.save();
     for (let i = rings.current.length - 1; i >= 0; i--) {
       const rr = rings.current[i];
-      const age = (now - rr.born) / 650;
+      const age = (now - rr.born) / (rr.dur || 650);
       if (age >= 1) { rings.current.splice(i, 1); continue; }
       ctx.globalAlpha = (1 - age) * 0.8;
       ctx.strokeStyle = rr.color;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.arc(rr.x, rr.y, rr.r + (rr.max - rr.r) * age, 0, 6.2832);
       ctx.stroke();
@@ -141,6 +182,13 @@ export default function World({ graphData, effectsRef }) {
     ctx.restore();
   };
 
+  const handleHover = (node) => {
+    if (!onHover) return;
+    if (!node || !fgRef.current) return onHover(null);
+    const sc = fgRef.current.graph2ScreenCoords(node.x, node.y);
+    onHover({ node, x: sc.x, y: sc.y });
+  };
+
   return (
     <div ref={wrapRef} className="world">
       <ForceGraph2D
@@ -148,15 +196,23 @@ export default function World({ graphData, effectsRef }) {
         graphData={graphData}
         width={size.w}
         height={size.h}
-        backgroundColor={BG}
+        backgroundColor="rgba(0,0,0,0)"
         cooldownTime={15000}
         d3VelocityDecay={0.3}
         nodeRelSize={5}
         nodeCanvasObjectMode={() => 'after'}
         nodeCanvasObject={drawNode}
         nodeColor={() => 'rgba(0,0,0,0)'}
-        linkColor={(l) => (performance.now() < (l.activeUntil || 0) ? '#8fe9ff' : '#28304d')}
-        linkWidth={(l) => (performance.now() < (l.activeUntil || 0) ? 1.6 : 0.6)}
+        nodePointerAreaPaint={(node, color, ctx) => {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, baseRadius(node) + 7, 0, 6.2832);
+          ctx.fill();
+        }}
+        onNodeHover={handleHover}
+        linkCurvature={0.12}
+        linkColor={(l) => (performance.now() < (l.activeUntil || 0) ? '#8fe9ff' : '#252d47')}
+        linkWidth={(l) => (performance.now() < (l.activeUntil || 0) ? 1.7 : 0.6)}
         linkDirectionalParticles={(l) => (performance.now() < (l.activeUntil || 0) ? 3 : 0)}
         linkDirectionalParticleWidth={2}
         linkDirectionalParticleSpeed={0.012}
