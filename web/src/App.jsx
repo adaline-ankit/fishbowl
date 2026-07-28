@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import World from './components/World.jsx';
 import Ticker from './components/Ticker.jsx';
 import HUD from './components/HUD.jsx';
@@ -34,6 +34,21 @@ export default function App() {
   }, []);
 
   const status = useEventStream(handlerRef);
+
+  // periodic groom so idle sessions stay tidy (event-driven grooming covers active ones)
+  useEffect(() => {
+    const id = setInterval(() => {
+      const gm = gmRef.current;
+      const before = gm.nodes.length;
+      gm.groom(performance.now());
+      if (gm.nodes.length !== before) {
+        setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById });
+        setStats({ ...gm.stats });
+      }
+    }, 1500);
+    return () => clearInterval(id);
+  }, []);
+
   const empty = graph.nodes.length === 0;
   const mood = stats.agents > 2 ? '🐠' : stats.agents > 0 ? '🐟' : '😴';
   const selected = selectedId ? graph.__byId.get(selectedId) : null;

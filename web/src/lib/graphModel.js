@@ -53,6 +53,41 @@ export class GraphModel {
     if (n.recent.length > 8) n.recent.pop();
   }
 
+  _remove(id) {
+    if (!this.nodesById.has(id)) return;
+    this.nodesById.delete(id);
+    const i = this.nodes.findIndex((n) => n.id === id);
+    if (i >= 0) this.nodes.splice(i, 1);
+    for (let j = this.links.length - 1; j >= 0; j--) {
+      const l = this.links[j];
+      const s = typeof l.source === 'object' ? l.source.id : l.source;
+      const t = typeof l.target === 'object' ? l.target.id : l.target;
+      if (s === id || t === id) { this.links.splice(j, 1); this.linksByKey.delete(`${s}->${t}`); }
+    }
+  }
+
+  // Keep the graph a bounded, focused "recent activity" view so a session can run forever
+  // and still read as a clean visual. Compaction grooms aggressively — the world "inhales".
+  groom(now, aggressive = false) {
+    const FILE_TTL = aggressive ? 2500 : 9000;
+    const DEAD_TTL = aggressive ? 1500 : 7000;
+    const MAX_FILES = aggressive ? 14 : 34;
+
+    // drop stale files + long-dead agents
+    for (const n of [...this.nodes]) {
+      if (n.kind === 'file' && now - (n.lastActive || 0) > FILE_TTL) this._remove(n.id);
+      else if (n.kind === 'agent' && n.dead && now - (n.lastActive || 0) > DEAD_TTL) this._remove(n.id);
+    }
+    // hard cap on files: keep the most recently active
+    const files = this.nodes.filter((n) => n.kind === 'file');
+    if (files.length > MAX_FILES) {
+      files.sort((a, b) => (a.lastActive || 0) - (b.lastActive || 0));
+      for (let i = 0; i < files.length - MAX_FILES; i++) this._remove(files[i].id);
+    }
+    this.stats.files = this.nodes.filter((n) => n.kind === 'file').length;
+    this.stats.agents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead).length;
+  }
+
   // returns array of effects: { type, nodeId?, mag? }
   apply(e) {
     const fx = [];
@@ -198,6 +233,9 @@ export class GraphModel {
       default:
         break;
     }
+
+    // keep the graph bounded & legible for infinite sessions; compaction inhales
+    this.groom(performance.now(), e.kind === 'compact' || e.kind === 'compact.done');
 
     const liveAgents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead);
     this.stats.agents = liveAgents.length;
