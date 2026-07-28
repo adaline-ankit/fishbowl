@@ -4,7 +4,7 @@ import { agentColor, fileColor, toolGlyph, SESSION_COLOR, SUCCESS_COLOR, FILE_CO
 
 // The living world. Custom canvas draw = glow / breathing / pulse / working-halo / tool glyph;
 // onRenderFramePost plays transient bursts (confetti/ember/bloom/ripple). Auto-frames the graph.
-export default function World({ graphData, effectsRef, onHover }) {
+export default function World({ graphData, effectsRef, onHover, onSelect }) {
   const fgRef = useRef(null);
   const wrapRef = useRef(null);
   const particles = useRef([]);
@@ -50,11 +50,12 @@ export default function World({ graphData, effectsRef, onHover }) {
       if (!fg) return;
       const n = graphData.nodes.length;
       const now = performance.now();
-      if (n > 0 && n !== fit.current.count && now - fit.current.at > 1400) {
-        try { fg.zoomToFit(700, 95); } catch {}
+      const grew = fit.current.count < 0 || Math.abs(n - fit.current.count) >= 3;
+      if (n > 0 && grew && now - fit.current.at > 2200) {
+        try { fg.zoomToFit(900, 100); } catch {}
         fit.current = { count: n, at: now };
       }
-    }, 700);
+    }, 800);
     return () => clearInterval(id);
   }, [graphData]);
 
@@ -75,6 +76,31 @@ export default function World({ graphData, effectsRef, onHover }) {
     let alpha = 1;
     if (node.dead) { alpha = 0.3; r = baseRadius(node) * 0.8; }
     if (node.kind === 'file') alpha = Math.max(0.32, 1 - (t - (node.lastActive || t)) / 2400);
+
+    // thinking/effort aura — deeper effort = bigger soft halo
+    if (node.kind === 'agent' && (node.effort === 'high' || node.effort === 'max')) {
+      ctx.save();
+      ctx.globalAlpha = node.effort === 'max' ? 0.22 : 0.14;
+      const ag = ctx.createRadialGradient(node.x, node.y, r, node.x, node.y, r * 3.2);
+      ag.addColorStop(0, color); ag.addColorStop(1, color + '00');
+      ctx.fillStyle = ag;
+      ctx.beginPath(); ctx.arc(node.x, node.y, r * 3.2, 0, 6.2832); ctx.fill();
+      ctx.restore();
+    }
+
+    // permission gate — amber dashed ring while awaiting the user
+    if (node.awaiting) {
+      ctx.save();
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t / 200);
+      ctx.strokeStyle = '#FFD36E';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, r + 7, 0, 6.2832);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
 
     // rotating working-halo on active agents
     if (active && node.kind === 'agent') {
@@ -151,6 +177,11 @@ export default function World({ graphData, effectsRef, onHover }) {
         const x = node.x, y = node.y;
         if (fx.type === 'bloom') {
           rings.current.push({ x, y, r: 3, max: 24 + fx.mag * 20, born: now, dur: 650, color: node.kind === 'file' ? fileColor(node.path) : '#8fe9ff' });
+        } else if (fx.type === 'shockwave') {
+          rings.current.push({ x, y, r: 4, max: 120, born: now, dur: 1100, color: '#FFD36E' });
+          rings.current.push({ x, y, r: 4, max: 90, born: now + 90, dur: 1100, color: '#8fe9ff' });
+        } else if (fx.type === 'gate') {
+          rings.current.push({ x, y, r: 3, max: 22, born: now, dur: 500, color: '#FFD36E' });
         } else if (fx.type === 'ripple') {
           rings.current.push({ x, y, r: 2, max: 16, born: now, dur: 420, color: '#8fe9ff' });
         } else if (fx.type === 'confetti') {
@@ -171,6 +202,7 @@ export default function World({ graphData, effectsRef, onHover }) {
       const rr = rings.current[i];
       const age = (now - rr.born) / (rr.dur || 650);
       if (age >= 1) { rings.current.splice(i, 1); continue; }
+      if (age < 0) continue;
       ctx.globalAlpha = (1 - age) * 0.8;
       ctx.strokeStyle = rr.color;
       ctx.lineWidth = 1.3;
@@ -217,6 +249,7 @@ export default function World({ graphData, effectsRef, onHover }) {
           ctx.fill();
         }}
         onNodeHover={handleHover}
+        onNodeClick={(node) => onSelect && onSelect(node)}
         linkCurvature={0.12}
         linkColor={(l) => (performance.now() < (l.activeUntil || 0) ? '#8fe9ff' : '#252d47')}
         linkWidth={(l) => (performance.now() < (l.activeUntil || 0) ? 1.7 : 0.6)}

@@ -56,7 +56,7 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .chip-n { color: var(--muted); margin-left: 2px; }
 
 /* ---------- Ticker ---------- */
-.ticker { position: absolute; top: 18px; right: 18px; width: 306px; max-height: 72vh; padding: 12px 6px 12px 12px; z-index: 6; display: flex; flex-direction: column; }
+.ticker { position: absolute; top: 18px; right: 18px; width: 306px; max-height: 42vh; padding: 12px 6px 12px 12px; z-index: 6; display: flex; flex-direction: column; }
 .ticker-head { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; padding-left: 4px; display:flex; align-items:center; gap:6px; }
 .ticker-head::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #7CFF9B; box-shadow: 0 0 8px #7CFF9B; }
 .ticker-list { list-style: none; margin: 0; padding: 0 6px 0 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 88%, transparent); }
@@ -121,6 +121,45 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .empty-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
 .empty-sub code { color: #8fe9ff; background: rgba(90,120,220,0.16); padding: 1px 6px; border-radius: 5px; }
 @keyframes bob { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-12px) rotate(3deg); } }
+
+/* ---------- Quest log (TodoWrite) ---------- */
+.quests { position: absolute; top: calc(42vh + 34px); right: 18px; z-index: 6; width: 306px; padding: 12px 14px; }
+.quests-head { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 9px; }
+.quests-head span { color: #FFD36E; margin-left: 6px; }
+.quests-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.quest { display: flex; align-items: baseline; gap: 8px; font-size: 11px; color: #c4cdec; }
+.quest-icon { flex: none; width: 12px; text-align: center; }
+.quest.completed { color: var(--muted); }
+.quest.completed .quest-text { text-decoration: line-through; }
+.quest.completed .quest-icon { color: #7CFF9B; text-shadow: 0 0 8px #7CFF9B; }
+.quest.in_progress .quest-icon { color: #FFD36E; text-shadow: 0 0 8px #FFD36E; animation: breathe 1.4s ease-in-out infinite; }
+.quest.in_progress .quest-text { color: #fff; }
+
+/* ---------- Toasts ---------- */
+.toasts { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 8px; padding: 7px 13px; font-size: 11px; color: #dbe4ff; }
+.toast-dot { width: 6px; height: 6px; border-radius: 50%; background: #8fe9ff; box-shadow: 0 0 8px #8fe9ff; }
+
+/* ---------- Node detail drawer ---------- */
+.detail { position: absolute; top: 18px; right: 18px; z-index: 9; width: 320px; max-height: 82vh; overflow-y: auto; padding: 14px 16px; }
+.detail-head { display: flex; align-items: center; gap: 8px; }
+.detail-dot { width: 10px; height: 10px; border-radius: 50%; }
+.detail-kind { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); }
+.detail-close { margin-left: auto; background: none; border: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.detail-close:hover { color: #fff; }
+.detail-title { font-size: 13px; color: #fff; margin: 8px 0 12px; word-break: break-all; }
+.detail-rows { display: flex; flex-direction: column; gap: 6px; }
+.detail-row { display: flex; justify-content: space-between; font-size: 11px; }
+.detail-row span { color: var(--muted); }
+.detail-row b { color: #dbe4ff; font-weight: 500; }
+.detail-sub { font-size: 9px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin: 14px 0 7px; }
+.detail-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.detail-steps li { font-size: 11px; color: #c4cdec; }
+.detail-steps span { color: var(--muted); margin-right: 8px; font-size: 9px; }
+.detail-actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.detail-btn { font-size: 11px; color: #0a0b12; background: #8fe9ff; padding: 6px 11px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+.detail-btn:hover { background: #b6f0ff; }
+.detail-note { font-size: 10px; color: var(--muted); }
 
 /* ---------- Mascot + hint ---------- */
 .mascot { position: absolute; bottom: 40px; right: 22px; z-index: 6; font-size: 26px; filter: drop-shadow(0 0 10px rgba(120,200,255,0.4)); animation: bob 4s ease-in-out infinite; }

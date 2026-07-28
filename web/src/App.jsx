@@ -6,6 +6,9 @@ import Legend from './components/Legend.jsx';
 import Tooltip from './components/Tooltip.jsx';
 import Starfield from './components/Starfield.jsx';
 import AgentsPanel from './components/AgentsPanel.jsx';
+import QuestLog from './components/QuestLog.jsx';
+import Toasts from './components/Toasts.jsx';
+import NodeDetail from './components/NodeDetail.jsx';
 import { GraphModel } from './lib/graphModel.js';
 import { useEventStream } from './lib/useEventStream.js';
 
@@ -13,9 +16,10 @@ export default function App() {
   const gmRef = useRef(new GraphModel());
   const effectsRef = useRef([]);
   const [graph, setGraph] = useState({ nodes: [], links: [], __byId: new Map() });
-  const [stats, setStats] = useState({ tokens: 0, events: 0, agents: 0, files: 0, startedAt: null });
+  const [stats, setStats] = useState({ tokens: 0, events: 0, agents: 0, files: 0, startedAt: null, todos: [], notifications: [] });
   const [ticker, setTicker] = useState([]);
   const [hover, setHover] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
 
   const handlerRef = useRef();
   handlerRef.current = useCallback((batch) => {
@@ -32,11 +36,13 @@ export default function App() {
   const status = useEventStream(handlerRef);
   const empty = graph.nodes.length === 0;
   const mood = stats.agents > 2 ? '🐠' : stats.agents > 0 ? '🐟' : '😴';
+  const selected = selectedId ? graph.__byId.get(selectedId) : null;
+  const toasts = (stats.notifications || []).filter((n) => Date.now() - n.t < 5000);
 
   return (
     <div className="app">
       <Starfield />
-      <World graphData={graph} effectsRef={effectsRef} onHover={setHover} />
+      <World graphData={graph} effectsRef={effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} />
       <div className="vignette" />
 
       {stats.prompt && (
@@ -49,21 +55,22 @@ export default function App() {
       <HUD status={status} stats={stats} />
       <Ticker events={ticker} />
       <AgentsPanel nodes={graph.nodes} stats={stats} />
+      <QuestLog todos={stats.todos} />
+      <Toasts items={toasts} />
       <Legend />
       <Tooltip hover={hover} />
+      <NodeDetail node={selected} onClose={() => setSelectedId(null)} />
 
       {empty && (
         <div className="empty">
           <div className="empty-fish">🐠</div>
           <div className="empty-title">waiting for a session…</div>
-          <div className="empty-sub">
-            run <code>claude</code> in a hooked repo, or the simulator will start swimming shortly
-          </div>
+          <div className="empty-sub">run <code>claude</code> in a hooked repo, or the simulator will start swimming shortly</div>
         </div>
       )}
 
       <div className="mascot" title="fishbowl mood">{mood}</div>
-      <div className="hint">agents spawn · pulse when working · bloom on file edits · 🎉 on task done · ember on fail</div>
+      <div className="hint">click any node to inspect · agents pulse when working · 🎉 on task done · ember on fail</div>
     </div>
   );
 }

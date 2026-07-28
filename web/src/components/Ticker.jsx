@@ -12,6 +12,10 @@ const META = {
   'task.created': { s: '◆', c: '#B388FF' },
   'task.completed': { s: '🎉', c: '#7CFF9B' },
   'file.changed': { s: '✎', c: '#7CFF9B' },
+  'permission.req': { s: '🔒', c: '#FFD36E' },
+  'permission.deny': { s: '⛔', c: '#FF5A5A' },
+  compact: { s: '🗜', c: '#8fe9ff' },
+  'compact.done': { s: '🗜', c: '#8fe9ff' },
   'session.end': { s: '⏹', c: '#7f8bb0' },
   notification: { s: '•', c: '#7f8bb0' },
 };
@@ -21,7 +25,7 @@ function label(e) {
   const bits = [who];
   if (e.tool_name) bits.push(e.tool_name);
   if (e.file) bits.push(e.file.split('/').pop());
-  if (!e.tool_name && !e.file) bits.push(e.kind.replace('.', ' '));
+  if (!e.tool_name && !e.file) bits.push(e.message || e.kind.replace('.', ' '));
   return bits.join('  ');
 }
 
