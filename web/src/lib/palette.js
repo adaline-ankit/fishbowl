@@ -13,6 +13,7 @@ export const AGENT_COLORS = {
 export const AGENT_TYPES = ['main', 'explorer', 'reviewer', 'tester', 'refactorer', 'security'];
 
 export const SESSION_COLOR = '#FFD36E';
+export const DIR_COLOR = '#8AA0D8';
 export const FILE_COLOR = '#7CFF9B';
 export const FAIL_COLOR = '#FF5A5A';
 export const SUCCESS_COLOR = '#7CFF9B';
@@ -54,6 +55,7 @@ const FILE_EMOJI = { py: '🐍', ts: '🟦', tsx: '⚛️', js: '💛', json: '�
 export function emojiFor(node) {
   if (node.kind === 'session') return EMOJI.session;
   if (node.kind === 'prompt') return '💬';
+  if (node.kind === 'dir') return node.collapsedView ? '📦' : '📁';
   if (node.kind === 'file') return FILE_EMOJI[(node.path || '').split('.').pop()] || '📄';
   return EMOJI[node.agentType] || EMOJI.subagent;
 }
