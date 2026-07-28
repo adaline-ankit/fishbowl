@@ -10,6 +10,7 @@ export class GraphModel {
 
   reset(session_id = null) {
     this.session_id = session_id;
+    this.currentPromptId = null; // prompts chain: session → p1 → p2 …; agents hang off the current prompt
     this.nodesById = new Map();
     this.linksByKey = new Map();
     this.nodes = [];
@@ -51,7 +52,7 @@ export class GraphModel {
   _recent(n, text) {
     if (!text) return;
     n.recent.unshift({ t: Date.now(), text });
-    if (n.recent.length > 8) n.recent.pop();
+    if (n.recent.length > 300) n.recent.pop(); // keep full command history per agent
   }
 
   _remove(id) {
@@ -67,23 +68,15 @@ export class GraphModel {
     }
   }
 
-  // Keep the graph a bounded, focused "recent activity" view so a session can run forever
-  // and still read as a clean visual. Compaction grooms aggressively — the world "inhales".
-  groom(now, aggressive = false) {
-    const FILE_TTL = aggressive ? 2500 : 9000;
-    const DEAD_TTL = aggressive ? 1500 : 7000;
-    const MAX_FILES = aggressive ? 14 : 34;
-
-    // drop stale files + long-dead agents
-    for (const n of [...this.nodes]) {
-      if (n.kind === 'file' && now - (n.lastActive || 0) > FILE_TTL) this._remove(n.id);
-      else if (n.kind === 'agent' && n.dead && now - (n.lastActive || 0) > DEAD_TTL) this._remove(n.id);
-    }
-    // hard cap on files: keep the most recently active
-    const files = this.nodes.filter((n) => n.kind === 'file');
-    if (files.length > MAX_FILES) {
-      files.sort((a, b) => (a.lastActive || 0) - (b.lastActive || 0));
-      for (let i = 0; i < files.length - MAX_FILES; i++) this._remove(files[i].id);
+  // Persistence-first: KEEP everything a session did — files and (dimmed) stopped agents
+  // stay so you can click an agent and see all its commands, and the graph grows over time.
+  // Only a high safety cap trims the oldest files if a single session gets truly enormous.
+  groom() {
+    const MAX = 400;
+    if (this.nodes.length > MAX) {
+      const files = this.nodes.filter((n) => n.kind === 'file').sort((a, b) => (a.lastActive || 0) - (b.lastActive || 0));
+      const over = this.nodes.length - MAX;
+      for (let i = 0; i < Math.min(over, files.length); i++) this._remove(files[i].id);
     }
     this.stats.files = this.nodes.filter((n) => n.kind === 'file').length;
     this.stats.agents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead).length;
@@ -119,9 +112,9 @@ export class GraphModel {
         agentType: e.agent_type || (e.agent_id && e.agent_id !== 'main' ? 'subagent' : 'main'),
       });
       if (e.effort) a.effort = e.effort;
-      const parent = e.parent_id ? `agent:${e.parent_id}` : sessionNodeId;
       if (!this.nodesById.has(sessionNodeId)) this._node(sessionNodeId, { kind: 'session', label: 'session' });
-      if (this.nodesById.has(parent) || parent === sessionNodeId) this._link(parent, agentKey, 'spawn');
+      const parent = e.parent_id ? `agent:${e.parent_id}` : (this.currentPromptId && this.nodesById.has(`prompt:${this.currentPromptId}`) ? `prompt:${this.currentPromptId}` : sessionNodeId);
+      if (this.nodesById.has(parent)) this._link(parent, agentKey, 'spawn');
       if (created) fx.push({ type: 'bloom', nodeId: agentKey, mag: 0.6 });
       return a;
     };
@@ -130,7 +123,15 @@ export class GraphModel {
       case 'prompt': {
         const s = this._node(sessionNodeId, { kind: 'session', label: 'session' });
         this._touch(s, 1200);
-        this.stats.prompt = e.raw?.prompt || e.raw?.user_prompt || e.message || this.stats.prompt;
+        const text = e.raw?.prompt || e.raw?.user_prompt || e.message || 'prompt';
+        this.stats.prompt = text;
+        // new prompt branches off the previous prompt (or the session) — the graph grows as a chain
+        const pid = `prompt:${e.id}`;
+        const p = this._node(pid, { kind: 'prompt', label: text.length > 22 ? text.slice(0, 21) + '…' : text, fullPrompt: text });
+        this._touch(p, 1400);
+        const from = this.currentPromptId ? `prompt:${this.currentPromptId}` : sessionNodeId;
+        this._link(from, pid, 'chain');
+        this.currentPromptId = e.id;
         break;
       }
       case 'subagent.start': {
@@ -151,7 +152,8 @@ export class GraphModel {
         if (e.effort) a.effort = e.effort;
         if (e.tool_name) this.stats.tools[e.tool_name] = (this.stats.tools[e.tool_name] || 0) + 1;
         this._touch(a, 900);
-        const l = this._link(e.parent_id ? `agent:${e.parent_id}` : sessionNodeId, agentKey, 'spawn');
+        const parentId = e.parent_id ? `agent:${e.parent_id}` : (this.currentPromptId && this.nodesById.has(`prompt:${this.currentPromptId}`) ? `prompt:${this.currentPromptId}` : sessionNodeId);
+        const l = this._link(parentId, agentKey, 'spawn');
         l.activeUntil = performance.now() + 900;
         fx.push({ type: 'ripple', nodeId: agentKey, mag: 0.5 });
         break;
@@ -242,9 +244,8 @@ export class GraphModel {
       if (s) { const name = e.cwd.split('/').filter(Boolean).pop(); s.label = name || 'session'; s.repo = name; s.sessionId = this.session_id; s.cwd = e.cwd; }
     }
 
-    // keep the graph bounded & legible for infinite sessions; compaction inhales.
-    // (disabled for replay models, which want the full history of a chapter.)
-    if (this.groomEnabled) this.groom(performance.now(), e.kind === 'compact' || e.kind === 'compact.done');
+    // safety cap only — persistence-first (see groom). disabled for replay models.
+    if (this.groomEnabled) this.groom();
 
     const liveAgents = this.nodes.filter((n) => n.kind === 'agent' && !n.dead);
     this.stats.agents = liveAgents.length;

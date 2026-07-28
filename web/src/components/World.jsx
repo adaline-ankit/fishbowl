@@ -64,8 +64,8 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     return () => clearInterval(id);
   }, [graphData]);
 
-  const baseRadius = (n) => (n.kind === 'session' ? 9 : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7 : 3.6);
-  const colorOf = (n) => (n.kind === 'session' ? SESSION_COLOR : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType));
+  const baseRadius = (n) => (n.kind === 'session' ? 9 : n.kind === 'prompt' ? 6.5 : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7 : 3.6);
+  const colorOf = (n) => (n.kind === 'session' ? SESSION_COLOR : n.kind === 'prompt' ? '#B388FF' : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType));
 
   const drawNode = (node, ctx, scale) => {
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
@@ -78,7 +78,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     const color = colorOf(node);
     let alpha = 1;
     if (node.dead) { alpha = 0.3; r = baseRadius(node) * 0.8; }
-    if (node.kind === 'file') alpha = Math.max(0.32, 1 - (t - (node.lastActive || t)) / 2400);
+    if (node.kind === 'file') alpha = Math.max(0.5, 1 - (t - (node.lastActive || t)) / 3000);
 
     // informative overlays (all skins)
     if (node.kind === 'agent' && (node.effort === 'high' || node.effort === 'max')) {
@@ -128,8 +128,9 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
       ctx.save(); ctx.globalAlpha = 0.95 - (t - node.lastToolAt) / 1000; ctx.font = '6px ui-monospace, monospace'; ctx.textAlign = 'center';
       ctx.fillText(toolGlyph(node.lastTool), node.x, node.y - r - 4); ctx.restore();
     }
-    const fresh = node.kind !== 'file' || t - (node.lastActive || 0) < 1500;
-    if (fresh && node.label && scale > 0.5) {
+    // persisted files keep their names when zoomed in (not just while fresh)
+    const showLabel = node.kind !== 'file' ? scale > 0.5 : (scale > 0.8 || t - (node.lastActive || 0) < 1500);
+    if (showLabel && node.label && scale > 0.5) {
       ctx.save(); ctx.globalAlpha = Math.min(1, alpha + 0.15); ctx.font = `${node.kind === 'session' ? 6 : 5}px ui-monospace, monospace`;
       ctx.fillStyle = '#dfe7ff'; ctx.textAlign = 'center'; ctx.fillText(node.label, node.x, node.y + r + 7);
       if (node.kind === 'agent' && node.tokensTotal > 800 && scale > 0.9) {

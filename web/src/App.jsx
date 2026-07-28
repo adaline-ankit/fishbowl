@@ -65,7 +65,7 @@ export default function App() {
   useEffect(() => {
     const id = setInterval(() => {
       const gm = gmRef.current; const before = gm.nodes.length;
-      gm.groom(performance.now());
+      gm.groom();
       if (gm.nodes.length !== before) { setGraph({ nodes: [...gm.nodes], links: [...gm.links], __byId: gm.nodesById }); setStats({ ...gm.stats }); }
     }, 1500);
     return () => clearInterval(id);

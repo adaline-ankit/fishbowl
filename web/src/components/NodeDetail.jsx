@@ -42,10 +42,14 @@ export default function NodeDetail({ node, onClose }) {
             {isFile && <Row k="language" v={(node.path || '').split('.').pop()} />}
           </div>
 
+          {node.kind === 'prompt' && node.fullPrompt && (
+            <div className="detail-prompt">{node.fullPrompt}</div>
+          )}
+
           {isAgent && node.recent?.length > 0 && (
             <>
-              <div className="detail-sub">recent steps</div>
-              <ul className="detail-steps">
+              <div className="detail-sub">commands ({node.recent.length})</div>
+              <ul className="detail-steps scroll">
                 {node.recent.map((s, i) => (
                   <li key={i}><span>{ago(s.t)}</span>{s.text}</li>
                 ))}

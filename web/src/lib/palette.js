@@ -53,6 +53,7 @@ const EMOJI = {
 const FILE_EMOJI = { py: '🐍', ts: '🟦', tsx: '⚛️', js: '💛', json: '📦', md: '📝', css: '🎨', html: '🌐', sh: '🐚', go: '🐹', rs: '🦀' };
 export function emojiFor(node) {
   if (node.kind === 'session') return EMOJI.session;
+  if (node.kind === 'prompt') return '💬';
   if (node.kind === 'file') return FILE_EMOJI[(node.path || '').split('.').pop()] || '📄';
   return EMOJI[node.agentType] || EMOJI.subagent;
 }
