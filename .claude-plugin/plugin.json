@@ -1,0 +1,8 @@
+{
+  "name": "fishbowl",
+  "version": "0.1.0",
+  "description": "Watch your Claude Code agents work live as a glowing, fun graph.",
+  "author": { "name": "Ankit Prasad" },
+  "homepage": "https://github.com/adaline-ankit/fishbowl",
+  "keywords": ["visualization", "observability", "agents", "fun"]
+}

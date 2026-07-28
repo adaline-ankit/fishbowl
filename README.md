@@ -61,6 +61,21 @@ swarm). To undo, restore the printed `.bak`, or merge `hooks/settings.snippet.js
 
 > Codex is supported via its rollout-JSONL / OTLP stream (flat, no subagent tree — documented limit).
 
+## Or install it as a Claude Code plugin (one command)
+
+No manual hook editing — the plugin auto-wires the observer hooks and adds a `/fishbowl` command
+that launches the viewer:
+
+```
+/plugin marketplace add adaline-ankit/fishbowl
+/plugin install fishbowl
+/fishbowl
+```
+
+`/fishbowl` starts the local server + UI and opens on port 5173; every session then streams in.
+(It still runs locally — Fishbowl reads your local session data and, for privacy, never sends it
+off your machine. The plugin just removes all the setup.)
+
 ## What you can see
 
 | | |

@@ -1,0 +1,21 @@
+{
+  "//": "Claude Code PLUGIN hooks — auto-wired when the fishbowl plugin is enabled. Observer-only: posts each event to the local Fishbowl server, which always replies {continue:true} and never blocks Claude. Start the viewer with /fishbowl.",
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PreToolUse": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PostToolUseFailure": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "SubagentStart": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "SubagentStop": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "TaskCreated": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "TaskCompleted": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "FileChanged": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PermissionRequest": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PermissionDenied": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "Notification": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PreCompact": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "PostCompact": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }],
+    "Stop": [{ "hooks": [{ "type": "http", "url": "http://localhost:5757/hook" }] }]
+  }
+}

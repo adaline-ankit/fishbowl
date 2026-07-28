@@ -1,0 +1,11 @@
+{
+  "name": "fishbowl",
+  "owner": { "name": "Ankit Prasad" },
+  "plugins": [
+    {
+      "name": "fishbowl",
+      "source": ".",
+      "description": "Watch your Claude Code agents work live as a glowing, fun graph. Auto-wires observer hooks and adds /fishbowl to launch the viewer."
+    }
+  ]
+}
