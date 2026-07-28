@@ -145,13 +145,21 @@ export class GraphModel {
       return a;
     };
 
+    // Files are grouped under a per-directory node (agent → dir → file) so a real Claude Code
+    // session — one main agent touching dozens of files — reads as a small tree of folders
+    // instead of a hairball of edges radiating from a single accumulating node.
     const touchFile = (path, ms, opText) => {
       if (!path) return null;
       const fid = this._fileKey(sid, path);
-      const f = this._node(fid, { kind: 'file', label: path.split('/').pop(), path, cwd: e.cwd || null, sessionId: sid });
+      const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.';
+      const did = `dir:${sid}:${dir}`;
+      const d = this._node(did, { kind: 'dir', label: dir === '.' ? '·' : (dir.split('/').pop() || dir), path: dir, sessionId: sid });
+      this._touch(d, ms);
+      const f = this._node(fid, { kind: 'file', label: path.split('/').pop(), path, cwd: e.cwd || null, sessionId: sid, dir: did });
       this._touch(f, ms);
-      this._link(agentKey, fid, 'touch').activeUntil = performance.now() + ms * 0.75;
-      if (opText) this._recent(f, opText, { by: agentId });
+      this._link(agentKey, did, 'branch').activeUntil = performance.now() + ms * 0.7;
+      this._link(did, fid, 'touch').activeUntil = performance.now() + ms * 0.6;
+      if (opText) { this._recent(f, opText, { by: agentId }); this._recent(d, `${opText}${path === dir ? '' : ' · ' + path.split('/').pop()}`, { by: agentId, file: path }); }
       return fid;
     };
 
@@ -161,6 +169,9 @@ export class GraphModel {
         this._touch(s, 1200);
         const text = e.raw?.prompt || e.raw?.user_prompt || e.message || 'prompt';
         this.stats.prompt = text;
+        // name the session after its FIRST prompt — mirrors the chat title Claude Code shows in
+        // its session side-sheet — so sessions are identifiable at a glance (not all "session").
+        if (!s.namedByPrompt) { s.label = text.length > 26 ? text.slice(0, 25) + '…' : text; s.title = text; s.namedByPrompt = true; }
         const pid = this._promptKey(sid, e.id);
         const p = this._node(pid, { kind: 'prompt', label: text.length > 22 ? text.slice(0, 21) + '…' : text, fullPrompt: text, sessionId: sid });
         this._touch(p, 1400);
@@ -289,10 +300,10 @@ export class GraphModel {
   }
 
   _afterApply(e, sid) {
-    // name the session node after the repo/dir (from cwd) so real sessions are identifiable
+    // record repo/dir from cwd; only use it as the session label until a prompt gives a better one
     if (e.cwd) {
       const s = this.nodesById.get(this._sessionKey(sid));
-      if (s) { const name = e.cwd.split('/').filter(Boolean).pop(); s.label = name || 'session'; s.repo = name; s.sessionId = sid; s.cwd = e.cwd; }
+      if (s) { const name = e.cwd.split('/').filter(Boolean).pop(); s.repo = name; s.sessionId = sid; s.cwd = e.cwd; if (!s.namedByPrompt) s.label = name || 'session'; }
     }
 
     if (this.groomEnabled) this.groom();

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 
 const STATES = [
-  { c: '#FFD36E', t: 'session' },
+  { c: '#FFD36E', t: 'session (named by prompt)' },
+  { c: '#B388FF', t: 'prompt' },
   { c: '#FFE8C2', t: 'main agent' },
   { c: '#57E0FF', t: 'subagent' },
+  { c: '#8AA0D8', t: 'directory' },
   { c: '#7CFF9B', t: 'file (by language)' },
-  { c: '#8fe9ff', t: 'thought flowing' },
   { c: '#FF5A5A', t: 'failure / ember' },
 ];
 
@@ -25,7 +26,7 @@ export default function Legend() {
               {s.t}
             </div>
           ))}
-          <div className="legend-note">size = token burn · pulse = working · ring = spawn/edit · 🎉 = task done</div>
+          <div className="legend-note">click = inspect · double-click = collapse/expand · +N = hidden children · 🎉 = task done</div>
         </div>
       )}
     </div>

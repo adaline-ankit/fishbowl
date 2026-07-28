@@ -24,6 +24,9 @@ export default function Tooltip({ hover }) {
               {hover.node.dead && <div className="tt-dead">stopped</div>}
             </div>
           )}
+          {hover.node.hiddenCount > 0 && (
+            <div className="tt-rows"><div><span>hidden</span>+{hover.node.hiddenCount} · dbl-click to expand</div></div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

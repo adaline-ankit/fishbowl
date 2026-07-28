@@ -7,7 +7,7 @@ const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 1
 
 // Click a node → inspect it. Operations are expandable/collapsible, filterable by tool, and each
 // row expands to its full text. Files offer "open in editor" deep links (VS Code / Cursor).
-export default function NodeDetail({ node, onClose, onPick }) {
+export default function NodeDetail({ node, onClose, onPick, collapsed = false, onToggleCollapse }) {
   const [showOps, setShowOps] = useState(true);   // the "hide / show operations" toggle
   const [openRow, setOpenRow] = useState(-1);      // which op row is expanded to full text
   const [filter, setFilter] = useState(null);      // filter ops by tool
@@ -18,7 +18,9 @@ export default function NodeDetail({ node, onClose, onPick }) {
   const isFile = node?.kind === 'file';
   const isAgent = node?.kind === 'agent';
   const isSession = node?.kind === 'session';
-  const color = node ? (isSession ? '#FFD36E' : isFile ? fileColor(node.path) : node.kind === 'prompt' ? '#B388FF' : agentColor(node.agentType)) : '#fff';
+  const isDir = node?.kind === 'dir';
+  const canCollapse = isSession || isAgent || isDir;
+  const color = node ? (isSession ? '#FFD36E' : isDir ? '#8AA0D8' : isFile ? fileColor(node.path) : node.kind === 'prompt' ? '#B388FF' : agentColor(node.agentType)) : '#fff';
   const abs = isFile && node?.path ? (node.cwd ? `${node.cwd}/${node.path}` : node.path) : null;
   const status = isAgent ? (node.awaiting ? 'awaiting permission' : node.dead ? 'stopped' : performance.now() < (node.pulseUntil || 0) ? 'working' : 'idle') : null;
 
@@ -60,7 +62,15 @@ export default function NodeDetail({ node, onClose, onPick }) {
             {isAgent && <Row k="heat" v={<Heat v={node.heat || 0} c={color} />} />}
             {isFile && <Row k="language" v={(node.path || '').split('.').pop()} />}
             {isFile && <Row k="touches" v={String((node.recent || []).length)} />}
+            {isDir && node.path && <Row k="path" v={node.path} />}
+            {(canCollapse && (node.hiddenCount > 0)) && <Row k="hidden" v={`${node.hiddenCount} node${node.hiddenCount === 1 ? '' : 's'}`} />}
           </div>
+
+          {canCollapse && onToggleCollapse && (
+            <button className="detail-collapse-btn" onClick={onToggleCollapse}>
+              {collapsed ? `⊞  expand${node.hiddenCount ? ` (${node.hiddenCount})` : ''}` : '⊟  collapse children'}
+            </button>
+          )}
 
           {node.kind === 'prompt' && node.fullPrompt && (
             <div className="detail-prompt">{node.fullPrompt}</div>
@@ -71,7 +81,7 @@ export default function NodeDetail({ node, onClose, onPick }) {
             <>
               <button className="detail-sub detail-sub-btn" onClick={() => setShowOps((s) => !s)}>
                 <span className={`chev ${showOps ? 'open' : ''}`}>▸</span>
-                {isFile ? 'touched by' : 'operations'} ({(node.recent || []).length})
+                {isFile ? 'touched by' : isDir ? 'activity' : 'operations'} ({(node.recent || []).length})
                 <span className="detail-sub-hint">{showOps ? 'hide' : 'show'}</span>
               </button>
 

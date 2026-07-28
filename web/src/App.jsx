@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import World from './components/World.jsx';
 import Ticker from './components/Ticker.jsx';
 import HUD from './components/HUD.jsx';
@@ -16,6 +16,35 @@ import { useEventStream } from './lib/useEventStream.js';
 
 const promptText = (e) => e.raw?.prompt || e.raw?.user_prompt || e.message || 'prompt';
 
+// Given the full graph and a set of collapsed node ids, hide every descendant of a collapsed node
+// and stamp each collapsed node with how many children it's hiding (for the "+N" badge). This is
+// what lets you fold up a directory / agent / session so a busy session stays a clean picture.
+function computeVisible(graph, collapsed) {
+  const idOf = (x) => (typeof x === 'object' ? x.id : x);
+  if (!collapsed || collapsed.size === 0) {
+    for (const n of graph.nodes) { n.hiddenCount = 0; n.collapsedView = false; }
+    return graph;
+  }
+  const kids = new Map();
+  for (const l of graph.links) {
+    const s = idOf(l.source);
+    if (!kids.has(s)) kids.set(s, []);
+    kids.get(s).push(idOf(l.target));
+  }
+  const hidden = new Set();
+  const countUnder = (root) => {
+    let c = 0; const st = [...(kids.get(root) || [])]; const seen = new Set();
+    while (st.length) { const n = st.pop(); if (seen.has(n)) continue; seen.add(n); hidden.add(n); c++; for (const k of (kids.get(n) || [])) st.push(k); }
+    return c;
+  };
+  const counts = new Map();
+  for (const c of collapsed) counts.set(c, countUnder(c));
+  const nodes = graph.nodes.filter((n) => !hidden.has(n.id));
+  for (const n of nodes) { n.hiddenCount = counts.get(n.id) || 0; n.collapsedView = collapsed.has(n.id); }
+  const links = graph.links.filter((l) => !hidden.has(idOf(l.source)) && !hidden.has(idOf(l.target)));
+  return { nodes, links, __byId: new Map(nodes.map((n) => [n.id, n])) };
+}
+
 export default function App() {
   const gmRef = useRef(new GraphModel());
   const effectsRef = useRef([]);
@@ -30,6 +59,16 @@ export default function App() {
   const [skin, setSkin] = useState('lights');
   const [memeUrls, setMemeUrls] = useState({});
   const [cinematic, setCinematic] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => new Set());
+
+  const toggleCollapse = useCallback((node) => {
+    if (!node) return;
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(node.id)) next.delete(node.id); else next.add(node.id);
+      return next;
+    });
+  }, []);
 
   // replay
   const [replayId, setReplayId] = useState(null);
@@ -119,13 +158,14 @@ export default function App() {
   const mood = stats.agents > 2 ? '🐠' : stats.agents > 0 ? '🐟' : '😴';
   const selected = selectedId ? graph.__byId.get(selectedId) : null;
   const toasts = (stats.notifications || []).filter((n) => Date.now() - n.t < 5000);
-  const shownGraph = replayId ? (replayGraph || { nodes: [], links: [], __byId: new Map() }) : graph;
+  const visibleGraph = useMemo(() => computeVisible(graph, collapsed), [graph, collapsed]);
+  const shownGraph = replayId ? (replayGraph || { nodes: [], links: [], __byId: new Map() }) : visibleGraph;
   const replayChapter = replayId ? chaptersRef.current.find((c) => c.id === replayId) : null;
 
   return (
-    <div className={`app ${cinematic ? 'cinematic' : ''}`}>
+    <div className={`app ${cinematic ? 'cinematic' : ''} ${selectedId ? 'inspecting' : ''}`}>
       <Starfield />
-      <World graphData={shownGraph} effectsRef={replayId ? replayEffects : effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} skin={skin} memeUrls={memeUrls} frozen={!!selectedId} selectedId={selectedId} />
+      <World graphData={shownGraph} effectsRef={replayId ? replayEffects : effectsRef} onHover={setHover} onSelect={(n) => setSelectedId(n.id)} onCollapse={toggleCollapse} skin={skin} memeUrls={memeUrls} frozen={!!selectedId} selectedId={selectedId} />
       <div className="vignette" />
 
       {stats.prompt && !replayId && (
@@ -145,6 +185,8 @@ export default function App() {
       <Tooltip hover={hover && hover.node?.id !== selectedId ? hover : null} />
       <NodeDetail
         node={selected}
+        collapsed={selected ? collapsed.has(selected.id) : false}
+        onToggleCollapse={() => selected && toggleCollapse(selected)}
         onClose={() => setSelectedId(null)}
         onPick={(ref) => {
           if (ref?.kind === 'file' && ref.path) {
@@ -164,7 +206,7 @@ export default function App() {
       )}
 
       <div className="mascot" title="fishbowl mood">{mood}</div>
-      <div className="hint">click a node to inspect · click the timeline to replay · press F for cinematic</div>
+      <div className="hint">click to inspect · double-click to collapse · timeline to replay · F for cinematic</div>
     </div>
   );
 }

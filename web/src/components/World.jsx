@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ForceGraph2D from 'react-force-graph-2d';
-import { agentColor, fileColor, toolGlyph, emojiFor, SESSION_COLOR, SUCCESS_COLOR, BG } from '../lib/palette.js';
+import { agentColor, fileColor, toolGlyph, emojiFor, SESSION_COLOR, DIR_COLOR, SUCCESS_COLOR, BG } from '../lib/palette.js';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -14,7 +14,7 @@ function roundRect(ctx, x, y, w, h, r) {
 
 // The living world. Skins: lights (glow) / emoji (canvas) / meme (DOM-overlay GIFs).
 // onRenderFramePost plays transient bursts + floating event labels, and syncs the GIF overlay.
-export default function World({ graphData, effectsRef, onHover, onSelect, skin = 'lights', memeUrls = {}, frozen = false, selectedId = null }) {
+export default function World({ graphData, effectsRef, onHover, onSelect, onCollapse, skin = 'lights', memeUrls = {}, frozen = false, selectedId = null }) {
   const fgRef = useRef(null);
   const wrapRef = useRef(null);
   const overlayRef = useRef(null);
@@ -24,6 +24,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
   const floats = useRef([]);
   const shake = useRef({ amp: 0 });
   const fit = useRef({ count: -1, at: 0 });
+  const clickRef = useRef({ id: null, t: 0 });
   const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
 
   // read via refs so the cached onRenderFramePost/nodeCanvasObject closures never go stale
@@ -81,8 +82,18 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     return () => clearInterval(id);
   }, [graphData, frozen]);
 
-  const baseRadius = (n) => (n.kind === 'session' ? 9 : n.kind === 'prompt' ? 6.5 : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7 : 3.6);
-  const colorOf = (n) => (n.kind === 'session' ? SESSION_COLOR : n.kind === 'prompt' ? '#B388FF' : n.kind === 'file' ? fileColor(n.path) : agentColor(n.agentType));
+  const baseRadius = (n) => (
+    n.kind === 'session' ? 9
+      : n.kind === 'prompt' ? 6.5
+      : n.kind === 'agent' ? 5.5 + (n.heat || 0) * 7
+      : n.kind === 'dir' ? 4.6 + Math.min(4, Math.log2((n.hiddenCount || 0) + 1))
+      : 3.6);
+  const colorOf = (n) => (
+    n.kind === 'session' ? SESSION_COLOR
+      : n.kind === 'prompt' ? '#B388FF'
+      : n.kind === 'dir' ? DIR_COLOR
+      : n.kind === 'file' ? fileColor(n.path)
+      : agentColor(n.agentType));
 
   const drawNode = (node, ctx, scale) => {
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
@@ -141,6 +152,20 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
       ctx.beginPath(); ctx.arc(node.x, node.y, Math.max(0.6, r * 0.26), 0, 6.2832); ctx.fill(); ctx.restore();
     }
 
+    // collapsed-cluster badge — how many children are hidden under this node
+    if (node.hiddenCount > 0) {
+      ctx.save();
+      const txt = `+${node.hiddenCount}`;
+      ctx.font = '4.5px ui-monospace, monospace';
+      const bw = ctx.measureText(txt).width + 4;
+      const bx = node.x + r * 0.7, by = node.y - r - 1;
+      ctx.globalAlpha = 0.96; ctx.fillStyle = '#FFD36E';
+      roundRect(ctx, bx, by - 3.4, bw, 6.8, 3.4); ctx.fill();
+      ctx.globalAlpha = 1; ctx.fillStyle = '#0a0b12'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(txt, bx + bw / 2, by + 0.2);
+      ctx.restore();
+    }
+
     if (node.kind === 'agent' && node.lastTool && t - (node.lastToolAt || 0) < 1000) {
       ctx.save(); ctx.globalAlpha = 0.95 - (t - node.lastToolAt) / 1000; ctx.font = '6px ui-monospace, monospace'; ctx.textAlign = 'center';
       ctx.fillText(toolGlyph(node.lastTool), node.x, node.y - r - 4); ctx.restore();
@@ -150,7 +175,7 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
     // gets a dark pill behind it so it stays legible over links and neighbouring labels.
     const isSel = node.id === selectedIdRef.current;
     const emphasize = isSel || t - (node.lastActive || 0) < 1800;
-    const showLabel = (node.kind === 'session' || node.kind === 'agent')
+    const showLabel = (node.kind === 'session' || node.kind === 'agent' || node.kind === 'dir')
       ? scale > 0.35
       : (scale > 0.85 || emphasize);
     if (showLabel && node.label) {
@@ -260,7 +285,18 @@ export default function World({ graphData, effectsRef, onHover, onSelect, skin =
         nodeColor={() => 'rgba(0,0,0,0)'}
         nodePointerAreaPaint={(node, color, ctx) => { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(node.x, node.y, baseRadius(node) + 7, 0, 6.2832); ctx.fill(); }}
         onNodeHover={handleHover}
-        onNodeClick={(node) => { lastInteract.current = performance.now(); onSelect && onSelect(node); }}
+        onNodeClick={(node) => {
+          lastInteract.current = performance.now();
+          const now = performance.now();
+          const c = clickRef.current;
+          if (c.id === node.id && now - c.t < 320) { // double-click → collapse/expand this cluster
+            clickRef.current = { id: null, t: 0 };
+            onCollapse && onCollapse(node);
+          } else {
+            clickRef.current = { id: node.id, t: now };
+            onSelect && onSelect(node);
+          }
+        }}
         linkCurvature={0.12}
         linkColor={(l) => (performance.now() < (l.activeUntil || 0) ? '#8fe9ff' : '#252d47')}
         linkWidth={(l) => (performance.now() < (l.activeUntil || 0) ? 1.7 : 0.6)}

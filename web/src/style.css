@@ -192,6 +192,17 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .op-empty { color: var(--muted); font-size: 10px; padding: 6px; cursor: default !important; }
 .op-empty:hover { background: none !important; }
 
+/* while inspecting a node, fade the live feed so the detail panel never stacks over it */
+.ticker { transition: opacity 0.2s ease, transform 0.2s ease; }
+.app.inspecting .ticker { opacity: 0; transform: translateX(14px); pointer-events: none; }
+
+.detail-collapse-btn {
+  margin-top: 12px; width: 100%; font-size: 10px; letter-spacing: 0.5px; color: #cdd8f5;
+  background: rgba(143,233,255,0.08); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 10px; cursor: pointer; display: flex; align-items: center; gap: 7px; justify-content: center;
+}
+.detail-collapse-btn:hover { background: rgba(143,233,255,0.16); border-color: rgba(143,233,255,0.5); }
+
 .heat-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .heat-bar { display: inline-block; width: 54px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; }
 .heat-bar i { display: block; height: 100%; border-radius: 3px; transition: width 0.4s ease; }
