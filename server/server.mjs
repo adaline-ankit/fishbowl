@@ -31,6 +31,7 @@ export function startFishbowlServer({ log = console.log } = {}) {
   /** @type {Set<http.ServerResponse>} */
   const clients = new Set();
   const ring = [];
+  let lastRealEventTs = 0; // when a real Claude Code hook last fired (sim yields to this)
 
   function broadcast(evt) {
     ring.push(evt);
@@ -102,7 +103,7 @@ export function startFishbowlServer({ log = console.log } = {}) {
 
     if (url.pathname === '/hook' && req.method === 'POST') {
       const payload = await readJson(req);
-      if (HOOKS_ON) { try { broadcast(fromClaudeHook(payload)); } catch (e) { log('normalize error', e); } }
+      if (HOOKS_ON) { lastRealEventTs = Date.now(); try { broadcast(fromClaudeHook(payload)); } catch (e) { log('normalize error', e); } }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ continue: true }));
     }
@@ -120,7 +121,7 @@ export function startFishbowlServer({ log = console.log } = {}) {
     });
     server.listen(PORT, () => {
       log(`🐠 Fishbowl on http://localhost:${PORT}  (sim ${SIM_ON ? 'ON' : 'off'})`);
-      if (SIM_ON) startSim(broadcast);
+      if (SIM_ON) startSim(broadcast, () => Date.now() - lastRealEventTs < 20000);
       resolve({ server, broadcast });
     });
   });
