@@ -242,6 +242,24 @@ body { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(-
 .sp-grid img { width: 100%; height: 48px; object-fit: cover; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
 .sp-grid img:hover { border-color: #57E0FF; transform: scale(1.06); }
 
+/* ---------- Session picker ---------- */
+.sessionpicker { position: absolute; top: 272px; left: 18px; z-index: 6; width: 206px; padding: 11px 12px; max-height: 30vh; display: flex; flex-direction: column; }
+.spk-head { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 8px; }
+.spk-head span { color: #FFD36E; margin-left: 6px; }
+.spk-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; }
+.spk-item { display: flex; align-items: center; gap: 7px; background: rgba(255,255,255,0.03); border: 1px solid transparent; border-radius: 7px; color: #c4cdec; font-family: inherit; font-size: 11px; padding: 5px 8px; cursor: pointer; text-align: left; }
+.spk-item:hover { background: rgba(90,120,220,0.18); }
+.spk-item.active { background: rgba(255,211,110,0.18); border-color: #FFD36E; color: #fff; }
+.spk-item.all { color: var(--muted); }
+.spk-dot { width: 7px; height: 7px; border-radius: 50%; background: #4a5578; flex: none; }
+.spk-dot.live { background: #7CFF9B; box-shadow: 0 0 8px #7CFF9B; }
+.spk-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spk-time { color: var(--muted); font-size: 9px; }
+
+/* ---------- control buttons ---------- */
+.ctl-btn { position: absolute; right: 18px; bottom: 120px; z-index: 6; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; color: #c4cdec; font-family: inherit; font-size: 11px; padding: 6px 10px; cursor: pointer; backdrop-filter: blur(9px); }
+.ctl-btn.on { background: rgba(90,120,220,0.28); color: #fff; border-color: #57E0FF; }
+
 /* ---------- Timeline ---------- */
 .timeline { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; align-items: center; gap: 8px; padding: 8px 10px; max-width: 62vw; }
 .tl-rail { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }

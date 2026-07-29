@@ -6,7 +6,7 @@
 // Claude Code sessions (and their subagents) each get their own session subgraph and all coexist,
 // so starting a second session — or spawning a subagent — never makes your world vanish.
 
-import { shortTool } from './palette.js';
+import { shortTool, verbFor } from './palette.js';
 
 export class GraphModel {
   constructor(opts = {}) {
@@ -159,8 +159,9 @@ export class GraphModel {
       this._touch(d, ms);
       const f = this._node(fid, { kind: 'file', label: path.split('/').pop(), path, cwd: e.cwd || null, sessionId: sid, dir: did });
       this._touch(f, ms);
-      this._link(agentKey, did, 'branch').activeUntil = performance.now() + ms * 0.7;
-      this._link(did, fid, 'touch').activeUntil = performance.now() + ms * 0.6;
+      const verb = verbFor(e.tool_name);
+      const ld = this._link(agentKey, did, 'branch'); ld.activeUntil = performance.now() + ms * 0.7; ld.verb = verb;
+      const lf = this._link(did, fid, 'touch'); lf.activeUntil = performance.now() + ms * 0.6; lf.verb = verb;
       if (opText) { this._recent(f, opText, { by: agentId }); this._recent(d, `${opText}${path === dir ? '' : ' · ' + path.split('/').pop()}`, { by: agentId, file: path }); }
       return fid;
     };
@@ -205,6 +206,7 @@ export class GraphModel {
           : (curPromptKey && this.nodesById.has(curPromptKey) ? curPromptKey : sessionNodeId);
         const l = this._link(parentId, agentKey, 'spawn');
         l.activeUntil = performance.now() + 900;
+        l.verb = verbFor(e.tool_name);
         fx.push({ type: 'ripple', nodeId: agentKey, mag: 0.5 });
         break;
       }
@@ -219,7 +221,7 @@ export class GraphModel {
         this._touch(a, 800);
         const short = e.file ? ' ' + e.file.split('/').pop() : '';
         this._recent(a, `${e.tool_name || 'tool'}${short}${burn ? ` · ${burn} tok` : ''}`, { tool: e.tool_name, file: e.file || null });
-        if (e.tool_name) fx.push({ type: 'float', nodeId: agentKey, text: shortTool(e.tool_name), color: '#8fe9ff' });
+        if (e.tool_name) fx.push({ type: 'float', nodeId: agentKey, text: verbFor(e.tool_name), color: '#8fe9ff' });
         if (e.todos) this.stats.todos = e.todos;
         touchFile(e.file, 1600, `${e.tool_name || 'touched'} · ${agentId === 'main' ? 'main' : agentId}`);
         break;

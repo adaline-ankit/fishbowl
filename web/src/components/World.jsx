@@ -305,6 +305,22 @@ export default function World({ graphData, effectsRef, onHover, onSelect, onColl
           }
         }}
         linkCurvature={0.12}
+        linkCanvasObjectMode={() => 'after'}
+        linkCanvasObject={(l, ctx) => {
+          // live verb on the edge Claude is working ("editing", "running"…) — mirrors the CC status line
+          if (!l.verb || performance.now() >= (l.activeUntil || 0)) return;
+          const s = l.source, t = l.target;
+          if (!s || !t || !Number.isFinite(s.x) || !Number.isFinite(t.x)) return;
+          const mx = (s.x + t.x) / 2, my = (s.y + t.y) / 2;
+          ctx.save();
+          ctx.font = '4px ui-monospace, monospace';
+          const tw = ctx.measureText(l.verb).width;
+          ctx.globalAlpha = 0.92; ctx.fillStyle = 'rgba(6,9,18,0.82)';
+          roundRect(ctx, mx - tw / 2 - 2.5, my - 3.2, tw + 5, 6.4, 3.2); ctx.fill();
+          ctx.globalAlpha = 1; ctx.fillStyle = '#8fe9ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(l.verb, mx, my + 0.2);
+          ctx.restore();
+        }}
         linkColor={(l) => (performance.now() < (l.activeUntil || 0) ? '#8fe9ff' : '#252d47')}
         linkWidth={(l) => (performance.now() < (l.activeUntil || 0) ? 1.7 : 0.6)}
         linkDirectionalParticles={(l) => (performance.now() < (l.activeUntil || 0) ? 3 : 0)}

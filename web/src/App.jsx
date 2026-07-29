@@ -11,6 +11,7 @@ import Toasts from './components/Toasts.jsx';
 import NodeDetail from './components/NodeDetail.jsx';
 import Timeline from './components/Timeline.jsx';
 import SkinPicker from './components/SkinPicker.jsx';
+import SessionPicker from './components/SessionPicker.jsx';
 import { GraphModel } from './lib/graphModel.js';
 import { useEventStream } from './lib/useEventStream.js';
 
@@ -60,6 +61,9 @@ export default function App() {
   const [memeUrls, setMemeUrls] = useState({});
   const [cinematic, setCinematic] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set());
+  const [focusSid, setFocusSid] = useState(null);      // session picker: focus one session (null = all)
+  const [hideStopped, setHideStopped] = useState(false); // fold away stopped agents
+  const sessionMetaRef = useRef(new Map());            // sid -> { source, lastTs }
 
   const toggleCollapse = useCallback((node) => {
     if (!node) return;
@@ -85,6 +89,9 @@ export default function App() {
       if (fx.length) effectsRef.current.push(...fx);
       historyRef.current.push(e);
       if (historyRef.current.length > 8000) historyRef.current.shift();
+      const meta = sessionMetaRef.current.get(e.session_id) || {};
+      meta.source = e.agent; meta.lastTs = e.ts;
+      sessionMetaRef.current.set(e.session_id, meta);
       // chapters: new one on session start or a user prompt
       if (e.kind === 'session.start' || e.kind === 'prompt') {
         chaptersRef.current.push({ id: e.id, kind: e.kind === 'prompt' ? 'prompt' : 'session', label: e.kind === 'prompt' ? promptText(e) : 'session start', ts: e.ts, events: [] });
@@ -161,7 +168,30 @@ export default function App() {
   const mood = stats.agents > 2 ? '🐠' : stats.agents > 0 ? '🐟' : '😴';
   const selected = selectedId ? graph.__byId.get(selectedId) : null;
   const toasts = (stats.notifications || []).filter((n) => Date.now() - n.t < 5000);
-  const visibleGraph = useMemo(() => computeVisible(graph, collapsed), [graph, collapsed]);
+  const idOf = (x) => (typeof x === 'object' ? x.id : x);
+  const sessions = useMemo(() => graph.nodes.filter((n) => n.kind === 'session').map((n) => {
+    const meta = sessionMetaRef.current.get(n.sessionId) || {};
+    return { id: n.sessionId, name: n.label, source: meta.source, lastTs: meta.lastTs || 0 };
+  }), [graph]);
+  const scoped = useMemo(() => {
+    let g = graph;
+    if (focusSid) {
+      const nodes = g.nodes.filter((n) => n.sessionId === focusSid);
+      const ids = new Set(nodes.map((n) => n.id));
+      const links = g.links.filter((l) => ids.has(idOf(l.source)) && ids.has(idOf(l.target)));
+      g = { nodes, links, __byId: new Map(nodes.map((n) => [n.id, n])) };
+    }
+    if (hideStopped) {
+      const dead = new Set(g.nodes.filter((n) => n.kind === 'agent' && n.dead).map((n) => n.id));
+      if (dead.size) {
+        const nodes = g.nodes.filter((n) => !dead.has(n.id));
+        const links = g.links.filter((l) => !dead.has(idOf(l.source)) && !dead.has(idOf(l.target)));
+        g = { nodes, links, __byId: new Map(nodes.map((n) => [n.id, n])) };
+      }
+    }
+    return g;
+  }, [graph, focusSid, hideStopped]);
+  const visibleGraph = useMemo(() => computeVisible(scoped, collapsed), [scoped, collapsed]);
   const shownGraph = replayId ? (replayGraph || { nodes: [], links: [], __byId: new Map() }) : visibleGraph;
   const replayChapter = replayId ? chaptersRef.current.find((c) => c.id === replayId) : null;
 
@@ -185,6 +215,8 @@ export default function App() {
       <Toasts items={toasts} />
       <Legend />
       <SkinPicker skin={skin} setSkin={setSkin} memeUrls={memeUrls} setMemeUrls={setMemeUrls} />
+      <SessionPicker sessions={sessions} focusSid={focusSid} liveSid={stats.session} onFocus={setFocusSid} />
+      <button className={`ctl-btn ${hideStopped ? 'on' : ''}`} onClick={() => setHideStopped((v) => !v)} title="fold away stopped agents">🧹 {hideStopped ? 'stopped hidden' : 'hide stopped'}</button>
       <Tooltip hover={hover && hover.node?.id !== selectedId ? hover : null} />
       <NodeDetail
         node={selected}

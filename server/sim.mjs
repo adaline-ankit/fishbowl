@@ -27,8 +27,9 @@ export function startSim(emit, isRealActive = () => false) {
   let timer = null;
   const sleep = (ms) => new Promise((r) => { timer = setTimeout(r, ms); });
 
+  // one stable demo session (persistence-first model keeps sessions, so don't spawn a new id per cycle)
+  const session_id = 'sim_demo';
   function buildSession() {
-    const session_id = `sim_${Date.now().toString(36)}`;
     const subs = Array.from({ length: ri(2, 6) }, (_, i) => ({ id: `sub_${i + 1}`, type: rnd(SUBAGENT_TYPES) }));
     const seq = [];
     const push = (e, gap = ri(350, 850)) => seq.push({ e, gap });

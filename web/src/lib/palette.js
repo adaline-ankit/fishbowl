@@ -52,6 +52,21 @@ export function shortTool(tool) {
   return tool;
 }
 
+// The live verb Claude Code shows while a tool runs ("Reading…", "Editing…"). Shown ON the active
+// edge so you can read what the agent is doing to a file at a glance, like the CC status line.
+const TOOL_VERB = {
+  Read: 'reading', Edit: 'editing', MultiEdit: 'editing', Write: 'writing', NotebookEdit: 'editing',
+  Bash: 'running', BashOutput: 'running', Grep: 'searching', Glob: 'finding', LS: 'listing',
+  Task: 'delegating', WebFetch: 'fetching', WebSearch: 'searching', TodoWrite: 'planning',
+  Read_file: 'reading',
+};
+export function verbFor(tool) {
+  if (!tool) return 'working';
+  if (TOOL_VERB[tool]) return TOOL_VERB[tool];
+  if (tool.startsWith('mcp__')) return 'calling';
+  return 'working';
+}
+
 export function agentColor(type) {
   return AGENT_COLORS[type] || AGENT_COLORS.subagent;
 }
