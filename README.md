@@ -156,4 +156,4 @@ more tool glyphs, Codex tailer polish, sound design.
 
 ## License
 
-[MIT](./LICENSE) · built with [Claude Code](https://claude.com/claude-code).
+[MIT](./LICENSE)
